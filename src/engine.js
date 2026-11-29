@@ -147,6 +147,28 @@ const FIELD_PROFILES = [
   },
 ];
 
+/**
+ * Demo scenario (engineered, synthetic): three fields that differ only where the story needs them.
+ * Same reference habits and citation behaviour everywhere. Field A has few scholars for its papers (high publication
+ * rate rho), B many (low rho); C is closed: cited only from inside itself, so it has no external impact.
+ * poolWeight sets the share of scholars; papers are split equally.
+ */
+const LAG_FLAT = [0, 20, 16, 13, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1];
+function demoField(name, extra) {
+  return {
+    name, meanCitations: 8, gini: 0.55, homophily: 0.7, meanReferences: 28, meanTeam: 3,
+    retractionRate: 0.0008, lag: LAG_FLAT, ...extra,
+  };
+}
+export const DEMO_FIELDS = [
+  // yearWeights: how a field's 20 papers fall across 2013-2022. A keeps accelerating, B grows steadily, C peaks early and
+  // fades, so total capital bends and the fields trade places instead of the old straight ramp (6 papers a year).
+  demoField("Field A", { poolWeight: 1, yearWeights: [1, 1, 1, 1, 2, 2, 2, 3, 3, 4] }),
+  demoField("Field B", { poolWeight: 4, yearWeights: [1, 1, 1, 2, 2, 2, 2, 3, 3, 3] }),
+  demoField("Field C", { poolWeight: 2, homophily: 1, closed: true, yearWeights: [2, 3, 3, 2, 2, 2, 2, 2, 1, 1] }),
+];
+const SPAN_YEARS = 10; // corpus years, 2013-2022
+
 const DEFAULT_MANUSCRIPTS = 40;
 const DEFAULT_CONTRIBUTORS = 58;
 
@@ -190,6 +212,17 @@ function apportion(total, weights) {
   return counts;
 }
 
+/** Largest-remainder split of `total` by weights; zero weights stay zero (unlike apportion, which gives everyone one). */
+function apportionExact(total, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  const raw = weights.map((w) => (total * w) / sum);
+  const counts = raw.map(Math.floor);
+  let left = total - counts.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => ({ i, frac: v - Math.floor(v) })).sort((a, b) => b.frac - a.frac || a.i - b.i)
+    .forEach(({ i }) => { if (left > 0 && weights[i] > 0) { counts[i] += 1; left -= 1; } });
+  return counts;
+}
+
 function generateCorpus(settings) {
   const M = clip(Math.round(settings.numManuscripts), 12, 100);
   const N = clip(Math.round(settings.numContributors), 16, 180);
@@ -200,11 +233,13 @@ function generateCorpus(settings) {
   const { sharesDist, paretoAlpha } = settings;
   const peopleScale = N / DEFAULT_CONTRIBUTORS;
 
-  const paperCounts = apportion(M, FIELD_PROFILES.map(() => 1));
-  const poolCounts = apportion(N, FIELD_PROFILES.map((field) => field.meanTeam));
-  const topics = FIELD_PROFILES.map((field) => field.name);
+  const FIELDS = settings.fields || FIELD_PROFILES;
+  const correction = settings.correction === "counts" || settings.correction === "rate" ? settings.correction : "weighted";
+  const paperCounts = apportion(M, FIELDS.map(() => 1));
+  const poolCounts = apportion(N, FIELDS.map((field) => field.poolWeight || field.meanTeam));
+  const topics = FIELDS.map((field) => field.name);
   const profiles = {};
-  FIELD_PROFILES.forEach((field) => {
+  FIELDS.forEach((field) => {
     profiles[field.name] = field;
   });
 
@@ -217,13 +252,16 @@ function generateCorpus(settings) {
   });
 
   const papers = [];
-  FIELD_PROFILES.forEach((field, fieldIndex) => {
+  FIELDS.forEach((field, fieldIndex) => {
     const count = paperCounts[fieldIndex];
     const pool = pools[fieldIndex];
     const teamMean = Math.max(1, field.meanTeam * peopleScale);
     const teamStd = 0.35;
+    const yearOf = field.yearWeights
+      ? apportionExact(count, field.yearWeights).flatMap((n, y) => new Array(n).fill(2013 + y))
+      : null;
     for (let k = 0; k < count; k++) {
-      const year = 2013 + Math.round((k / Math.max(count - 1, 1)) * 9);
+      const year = yearOf ? yearOf[k] : 2013 + Math.round((k / Math.max(count - 1, 1)) * 9);
       const month = randint(rng, 1, 12);
       let nOn = Math.round(normal(rng, teamMean, teamStd));
       nOn = clip(nOn, 1, pool.length);
@@ -245,12 +283,50 @@ function generateCorpus(settings) {
   const generated = closedCitations(papers, profiles, rng, density);
   const citations = generated.citations;
   const citeCount = generated.citeCount;
+  const heroInfo = applyHero(papers, citations, citeCount, pools, topics, settings.hero, FIELDS);
+  const ring = planRing(papers, citations, citeCount, pools, topics, FIELDS, settings.ring, heroInfo ? [heroInfo.paper, ...heroInfo.citedBy] : []);
   const incoming = citeCount.slice();
   weightCitations(citations);
+  // rho(field) = papers per scholar per year, measured from this corpus; eq. 7 divides the citing field's weight by it.
+  const fieldRho = FIELDS.map((field, i) => paperCounts[i] / (Math.max(poolCounts[i], 1) * SPAN_YEARS));
+  const rhoMean = fieldRho.reduce((a, b) => a + b, 0) / fieldRho.length;
+  citations.forEach((edge) => {
+    if (correction === "counts") edge.weight = 1;
+    else if (correction === "rate") edge.weight /= (fieldRho[topics.indexOf(papers[edge.citing].primary)] / rhoMean);
+  });
   const received = receivedCapital(citations, M);
-  const shares = papers.map((paper) => (
-    paper.people.length ? shareRow(rng, paper.people, sharesDist, paretoAlpha) : []
-  ));
+  const shares = papers.map((paper, index) => {
+    if (heroInfo && index === heroInfo.paper) return heroInfo.rows;
+    return paper.people.length ? shareRow(rng, paper.people, sharesDist, paretoAlpha) : [];
+  });
+  ringShares(ring, shares);
+  const fieldStats = FIELDS.map((field, i) => {
+    const inField = papers.map((p, j) => j).filter((j) => papers[j].primary === field.name);
+    const capital = inField.reduce((sum, j) => sum + received[j], 0);
+    const external = citations
+      .filter((e) => papers[e.cited].primary === field.name && papers[e.citing].primary !== field.name)
+      .reduce((sum, e) => sum + e.weight, 0);
+    // Capital a field's papers create: the weight of the citations they make (what eq. 7 equalises per researcher-year).
+    const minted = citations
+      .filter((e) => papers[e.citing].primary === field.name)
+      .reduce((sum, e) => sum + e.weight, 0);
+    return {
+      name: field.name,
+      papers: inField.length,
+      scholars: poolCounts[i],
+      rho: fieldRho[i],
+      capital,
+      minted,
+      mintedPerScholarYear: minted / (Math.max(poolCounts[i], 1) * SPAN_YEARS),
+      externalShare: capital > 0 ? external / capital : 0,
+    };
+  });
+  const names = {};
+  if (heroInfo) {
+    heroInfo.people.forEach((person, k) => {
+      names[person] = (settings.hero.names && settings.hero.names[k]) || `Author ${k + 1}`;
+    });
+  }
 
   const author = Array.from({ length: N }, () => new Array(M).fill(0));
   const reviewer = Array.from({ length: N }, () => new Array(M).fill(0));
@@ -308,6 +384,7 @@ function generateCorpus(settings) {
   papers.forEach((paper) => { delete paper.people; });
 
   return {
+    demo: Boolean(settings.fields), fieldStats, correction, ring, names, hero: heroInfo ? { paper: heroInfo.paper, people: heroInfo.people, citedBy: heroInfo.citedBy } : null,
     M, N, papers, topics, shares, incoming, citeCount, nCitations: citations.length, citationMass, citations,
     author, reviewer, replicator, retAuthor, retReviewer, retReplicator,
     settings: {
@@ -319,6 +396,242 @@ function generateCorpus(settings) {
       seed,
       retraction_rate: retractionScale,
     },
+  };
+}
+
+/**
+ * Demo hook: a collusion ring (engineered). Five scholars of the second field (a large pool, so they stand out) author on and review each other's papers,
+ * on 8 papers spread over 2014-2021 (a citation can only point to an earlier year), and the papers cite one another.
+ * Returns { members, paperIdx } or null. Call before weightCitations; ringShares() edits the share rows afterwards.
+ */
+function planRing(papers, citations, citeCount, pools, topics, fields, enabled, avoid) {
+  if (!enabled) return null;
+  const fieldIndex = 1;
+  const pool = pools[fieldIndex] || [];
+  const members = pool.slice(0, 5);
+  if (members.length < 5) return null;
+  const skip = new Set(avoid);
+  const perYear = new Map();
+  papers.forEach((p, i) => {
+    if (p.primary !== topics[fieldIndex] || skip.has(i) || p.year < 2014 || p.year > 2021) return;
+    if (!perYear.has(p.year)) perYear.set(p.year, []);
+    if (perYear.get(p.year).length < 2) perYear.get(p.year).push(i);
+  });
+  const paperIdx = [...perYear.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, list]) => list);
+  if (paperIdx.length < 6) return null;
+  // A ring spends its citations on itself: drop the ring papers' other references first.
+  const inRing = new Set(paperIdx);
+  for (let i = citations.length - 1; i >= 0; i--) {
+    if (inRing.has(citations[i].citing) && !inRing.has(citations[i].cited)) {
+      citeCount[citations[i].cited] -= 1;
+      citations.splice(i, 1);
+    }
+  }
+  paperIdx.forEach((citing, k) => {
+    [k - 1, k - 2, k - 3, k - 4].forEach((j) => {
+      if (j < 0) return;
+      const cited = paperIdx[j];
+      if (papers[cited].year >= papers[citing].year) return;
+      if (!citations.some((e) => e.citing === citing && e.cited === cited)) {
+        citations.push({ citing, cited, year: papers[citing].year, weight: 1 });
+        citeCount[cited] += 1;
+      }
+    });
+  });
+  // Outside attention for the last ring papers, which no later ring paper cites.
+  papers.forEach((p, i) => {
+    if (p.primary !== topics[fieldIndex] || skip.has(i) || p.year < 2022) return;
+    paperIdx.slice(-2).forEach((cited) => {
+      if (!citations.some((e) => e.citing === i && e.cited === cited)) {
+        citations.push({ citing: i, cited, year: p.year, weight: 1 });
+        citeCount[cited] += 1;
+      }
+    });
+  });
+  return { members, paperIdx };
+}
+
+function ringShares(ring, shares) {
+  if (!ring) return;
+  const n = ring.members.length;
+  ring.paperIdx.forEach((paper, k) => {
+    shares[paper] = [
+      { person: ring.members[k % n], share: 0.3, role: "author" },
+      { person: ring.members[(k + 1) % n], share: 0.2, role: "author" },
+      { person: ring.members[(k + 2) % n], share: 0.3, role: "reviewer" },
+      { person: ring.members[(k + 3) % n], share: 0.2, role: "reviewer" },
+    ];
+  });
+}
+
+/** Two-step capital graph block (paper 5.3): T[i][j] = sum over papers of author-capital(i) * reviewer-capital(j). */
+function twoStepAuthorReviewer(author, reviewer, N, M) {
+  const T = Array.from({ length: N }, () => new Array(N).fill(0));
+  for (let p = 0; p < M; p++) {
+    const as = [];
+    const rs = [];
+    for (let i = 0; i < N; i++) {
+      if (author[i][p] > 0) as.push(i);
+      if (reviewer[i][p] > 0) rs.push(i);
+    }
+    as.forEach((i) => rs.forEach((j) => { if (i !== j) T[i][j] += author[i][p] * reviewer[j][p]; }));
+  }
+  return T;
+}
+
+/** Jacobi eigenvalue iteration for a small symmetric matrix. Returns ascending eigenvalues and matching eigenvectors (columns of V). */
+function jacobiEigen(matrix) {
+  const n = matrix.length;
+  const A = matrix.map((row) => row.slice());
+  const V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] * A[i][j];
+    if (off < 1e-20) break;
+    for (let p = 0; p < n - 1; p++) {
+      for (let q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-14) continue;
+        const theta = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const c = 1 / Math.sqrt(t * t + 1);
+        const sn = t * c;
+        for (let k = 0; k < n; k++) {
+          const akp = A[k][p];
+          const akq = A[k][q];
+          A[k][p] = c * akp - sn * akq;
+          A[k][q] = sn * akp + c * akq;
+        }
+        for (let k = 0; k < n; k++) {
+          const apk = A[p][k];
+          const aqk = A[q][k];
+          A[p][k] = c * apk - sn * aqk;
+          A[q][k] = sn * apk + c * aqk;
+        }
+        for (let k = 0; k < n; k++) {
+          const vkp = V[k][p];
+          const vkq = V[k][q];
+          V[k][p] = c * vkp - sn * vkq;
+          V[k][q] = sn * vkp + c * vkq;
+        }
+      }
+    }
+  }
+  const order = A.map((_, i) => i).sort((a, b) => A[a][a] - A[b][b]);
+  return { values: order.map((i) => A[i][i]), vectors: order.map((i) => V.map((row) => row[i])) };
+}
+
+/**
+ * Spectral clustering (Ng-Jordan-Weiss) of the symmetrised two-step matrix S = T + T^T.
+ * Normalised Laplacian L = I - D^-1/2 S D^-1/2 on the scholars who appear at all; k comes from the largest gap among the
+ * smallest eigenvalues (the "eigengap"); the first k eigenvectors, row-normalised, are grouped by k-means from a
+ * deterministic start. Inside a group scholars are ordered by the Fiedler-like second eigenvector.
+ * Edges carry the capital created together, so a group that keeps trading large shares pulls tighter than one-off contacts.
+ */
+function spectralOrder(T, { maxK = 7, minK = 2 } = {}) {
+  const N = T.length;
+  const S = T.map((row, i) => row.map((v, j) => (v + T[j][i] > 1e-9 ? v + T[j][i] : 0)));
+  const active = [...Array(N).keys()].filter((i) => S[i].some((v) => v > 0));
+  const n = active.length;
+  if (n < 3) return { order: active, sizes: [n], eigenvalues: [], k: 1, labels: new Map(active.map((i) => [i, 0])) };
+  const deg = active.map((i) => active.reduce((a, j) => a + S[i][j], 0));
+  const L = active.map((i, a) => active.map((j, b) => (a === b ? 1 : 0) - S[i][j] / Math.sqrt(deg[a] * deg[b])));
+  const { values, vectors } = jacobiEigen(L);
+  const eigenvalues = values.slice(0, Math.min(10, n)).map((v) => Math.max(0, v));
+  let k = minK;
+  let bestGap = -1;
+  for (let i = minK; i <= Math.min(maxK, n - 1); i++) {
+    const gap = values[i] - values[i - 1];
+    if (gap > bestGap + 1e-9) { bestGap = gap; k = i; }
+  }
+  const rows = active.map((_, a) => {
+    const row = vectors.slice(0, k).map((vec) => vec[a]);
+    const norm = Math.hypot(...row) || 1;
+    return row.map((v) => v / norm);
+  });
+  // deterministic k-means: first centre = the busiest scholar, then farthest-point
+  const dist2 = (u, v) => u.reduce((s, x, i) => s + (x - v[i]) ** 2, 0);
+  const centres = [rows[deg.indexOf(Math.max(...deg))]];
+  while (centres.length < k) {
+    let far = 0;
+    let farD = -1;
+    rows.forEach((r, a) => {
+      const d = Math.min(...centres.map((c) => dist2(r, c)));
+      if (d > farD + 1e-12) { farD = d; far = a; }
+    });
+    centres.push(rows[far]);
+  }
+  let assign = new Array(n).fill(0);
+  for (let it = 0; it < 40; it++) {
+    const next = rows.map((r) => { let b = 0; let bd = Infinity; centres.forEach((c, ci) => { const d = dist2(r, c); if (d < bd - 1e-12) { bd = d; b = ci; } }); return b; });
+    const same = next.every((v, i) => v === assign[i]);
+    assign = next;
+    centres.forEach((_, ci) => {
+      const members = rows.filter((__, a) => assign[a] === ci);
+      if (members.length) centres[ci] = members[0].map((__, d) => members.reduce((s, m) => s + m[d], 0) / members.length);
+    });
+    if (same && it > 0) break;
+  }
+  const fiedler = vectors[1] || [];
+  const groups = [...Array(k).keys()].map((ci) => active.map((id, a) => ({ id, a })).filter((x) => assign[x.a] === ci));
+  const weightOf = (g) => g.reduce((sum, x) => sum + g.reduce((s2, y) => s2 + T[x.id][y.id], 0), 0) / Math.max(1, g.length);
+  const ordered = groups.filter((g) => g.length).map((g) => ({ g: g.slice().sort((p, q) => (fiedler[p.a] || 0) - (fiedler[q.a] || 0)), w: weightOf(g) }))
+    .sort((p, q) => q.w - p.w || q.g.length - p.g.length);
+  const labels = new Map();
+  ordered.forEach((o, gi) => o.g.forEach((x) => labels.set(x.id, gi)));
+  return { order: ordered.flatMap((o) => o.g.map((x) => x.id)), sizes: ordered.map((o) => o.g.length), eigenvalues, k, labels };
+}
+
+/**
+ * Demo hook: make paper 0 "m1", held by the builder's authors with the builder's shares, and cited by exactly
+ * two papers, one with a single reference (weight 1) and one with two references (weight .5), so w = 1.5.
+ * `hero` is { shares: [..] } (one entry per author, summing to 1). Returns null when no override is asked for.
+ */
+function applyHero(papers, citations, citeCount, pools, topics, hero, fields) {
+  const shares = hero && Array.isArray(hero.shares) ? hero.shares.filter((s) => Number.isFinite(s) && s > 0) : [];
+  if (!shares.length || !papers.length) return null;
+  const heroIdx = papers.findIndex((p) => p.primary === topics[0]);
+  if (heroIdx < 0) return null;
+  const heroPaper = papers[heroIdx];
+  const open = (i) => !fields.find((f) => f.name === papers[i].primary)?.closed;
+  const pool = pools[Math.max(0, topics.indexOf(heroPaper.primary))] || [];
+  const people = pool.slice(0, Math.min(shares.length, pool.length));
+  if (people.length !== shares.length) return null;
+  const total = shares.reduce((a, b) => a + b, 0);
+
+  heroPaper.retracted = false;
+  heroPaper.label = "m1";
+  heroPaper.short = "m1";
+
+  const drop = (predicate) => {
+    for (let i = citations.length - 1; i >= 0; i--) {
+      if (predicate(citations[i])) {
+        citeCount[citations[i].cited] -= 1;
+        citations.splice(i, 1);
+      }
+    }
+  };
+  const add = (citing, cited) => {
+    citations.push({ citing, cited, year: papers[citing].year, weight: 1 });
+    citeCount[cited] += 1;
+  };
+
+  drop((edge) => edge.cited === heroIdx);
+  const later = papers.map((p, i) => i).filter((i) => papers[i].year > heroPaper.year && open(i));
+  if (later.length < 2) return null;
+  const [c1, c2] = later;
+  drop((edge) => edge.citing === c1);
+  add(c1, heroIdx);
+  drop((edge) => edge.citing === c2);
+  const other = papers.map((p, i) => i).find((i) => i !== heroIdx && open(i) && papers[i].year < papers[c2].year);
+  if (other == null) return null;
+  add(c2, other);
+  add(c2, heroIdx);
+
+  return {
+    paper: heroIdx,
+    people,
+    citedBy: [c1, c2],
+    rows: people.map((person, k) => ({ person, share: shares[k] / total, role: "author" })),
   };
 }
 
@@ -390,7 +703,9 @@ function closedCitations(papers, fields, rng, density = 1) {
     if (!profile || !earlier.length) return;
     const rate = target * (profile.meanReferences || referenceAverage) / referenceAverage;
     const k = Math.min(poisson(rng, rate), earlier.length, 10);
-    const homophily = Math.min(0.92, Math.max(0.2, profile.homophily || 0.5));
+    const homophily = profile.closed ? 1 : Math.min(0.92, Math.max(0.2, profile.homophily || 0.5));
+    // A closed field is cited only from inside itself.
+    const allowed = (cited) => papers[cited].primary === papers[citing].primary || !fields?.[papers[cited].primary]?.closed;
     const chosen = new Set();
     let guard = 0;
     while (chosen.size < k && guard < k * 12) {
@@ -398,12 +713,12 @@ function closedCitations(papers, fields, rng, density = 1) {
       const stay = rng() < homophily;
       let pool = earlier
         .map((index, local) => ({ index, local }))
-        .filter((row) => !chosen.has(row.local) && ((papers[row.index].primary === papers[citing].primary) === stay));
+        .filter((row) => !chosen.has(row.local) && allowed(row.index) && ((papers[row.index].primary === papers[citing].primary) === stay));
       if (!pool.length) {
         if (stay) continue;
         pool = earlier
           .map((index, local) => ({ index, local }))
-          .filter((row) => !chosen.has(row.local));
+          .filter((row) => !chosen.has(row.local) && allowed(row.index));
       }
       const weights = pool.map((row) => {
         const field = fields?.[papers[row.index].primary] || {};
@@ -1038,6 +1353,17 @@ function computeMetrics(corpus, view) {
       corpus[block.key][scholar.id][paper.id]
     )))),
   };
+  const sharesMatrix = {
+    papers: matrixPapers,
+    scholars: matrixScholars,
+    w: matrixPapers.map((paper) => {
+      const mass = corpus.citationMass[paper.id];
+      return mass && mass.length ? mass[mass.length - 1].total : 0;
+    }),
+    values: matrixPapers.map((paper) => matrixScholars.map((scholar) => (
+      corpus.shares[paper.id].filter((row) => row.person === scholar.id).reduce((sum, row) => sum + row.share, 0)
+    ))),
+  };
   const referenceWeight = new Map();
   corpus.citations.forEach((edge) => {
     if (!viewMark.has(edge.citing) || !viewMark.has(edge.cited)) return;
@@ -1081,16 +1407,33 @@ function computeMetrics(corpus, view) {
         topic: papers[i].primary,
         year: papers[i].year,
         citations: citeInView[i],
+        capital: corpus.demo ? corpus.citations.reduce((sum, e) => (e.cited === i ? sum + e.weight : sum), 0) : undefined,
         retracted: papers[i].retracted,
         selected: true,
       })),
       links: corpus.citations
         .filter((edge) => viewMark.has(edge.citing) && viewMark.has(edge.cited))
-        .map((edge) => ({ source: edge.citing, target: edge.cited, weight: 1 })),
+        .map((edge) => ({ source: edge.citing, target: edge.cited, weight: corpus.demo ? edge.weight : 1 })),
     },
     authorNetwork,
     capitalMatrix,
+    sharesMatrix,
     referencesMatrix,
+    twoStep: (() => {
+      const T = twoStepAuthorReviewer(corpus.author, corpus.reviewer, N, M);
+      const co = spectralOrder(T);
+      return {
+        scholars: co.order.map((i) => ({ id: i, label: corpus.names?.[i] || `Scholar ${i + 1}` })),
+        values: co.order.map((i) => co.order.map((j) => T[i][j])),
+        sizes: co.sizes,
+        eigenvalues: co.eigenvalues,
+        k: co.k,
+        ring: corpus.ring ? corpus.ring.members : [],
+      };
+    })(),
+    fieldStats: corpus.fieldStats,
+    correction: corpus.correction,
+    heroId: corpus.hero ? corpus.hero.paper : null,
     portfolio: {
       academic_capital: metric(academic),
       scholar_hhi: metric(scholar.hhi),
@@ -1130,6 +1473,12 @@ function computeMetrics(corpus, view) {
         capital_over_time: {
           labels: paths.years.map(String),
           values: capitalSeries,
+          // Per-field stack (same papers, same weights), for the demo's stacked-area view.
+          byField: !corpus.demo ? undefined : topics.map((topic) => ({
+            name: topic,
+            values: paths.years.map((_, t) => viewPapers.reduce((sum, paperIndex, k) => (
+              papers[paperIndex].primary === topic ? sum + paths.paperSeries[k][t] : sum), 0)),
+          })),
         },
       },
     },

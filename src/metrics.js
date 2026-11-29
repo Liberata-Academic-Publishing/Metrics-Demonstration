@@ -74,6 +74,10 @@ export const TABS = [
 
 export function parseRoute(hash = "") {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "demo") {
+    const step = Number(parts[2]);
+    return { page: "demo", section: parts[1] || "concept", step: Number.isInteger(step) && step > 0 ? step : 0 };
+  }
   if (parts[0] !== "metrics") return { page: "explorer", group: "", metric: "" };
   const alias = { citation: "traditional" };
   const id = alias[parts[1]] || parts[1];

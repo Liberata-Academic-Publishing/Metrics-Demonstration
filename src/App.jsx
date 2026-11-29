@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CORPUS_DEFAULTS, computeMetrics, generateCorpus, shareParams } from "./engine";
+import { CORPUS_DEFAULTS, DEMO_FIELDS, computeMetrics, generateCorpus, shareParams } from "./engine";
 import Sidebar from "./components/Sidebar";
 import Figures from "./components/Figures";
 import CitationNetwork from "./components/CitationNetwork";
@@ -58,6 +58,10 @@ export function evaluate(settings) {
     seed: Number(settings.seed) || 105,
     sharesDist: shares.sharesDist,
     paretoAlpha: shares.paretoAlpha,
+    hero: settings.hero,
+    fields: settings.scenario === "demo" ? DEMO_FIELDS : undefined,
+    correction: settings.correction,
+    ring: settings.scenario === "demo",
   });
   return computeMetrics(corpus, viewFrom(settings, corpus));
 }

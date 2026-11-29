@@ -10,7 +10,7 @@ function buildModel(network, compact) {
   const nodes = network.nodes.map((node, i) => {
     const angle = (i / count) * Math.PI * 2;
     const ring = 90 + (i % 5) * 28;
-    const cited = Math.sqrt(node.citations || 0);
+    const cited = Math.sqrt(node.size ?? node.citations ?? 0);
     return {
       ...node,
       x: Math.cos(angle) * ring,
@@ -189,7 +189,7 @@ function profileOf(node) {
   };
 }
 
-function draw(ctx, model, view, hoverId, selectedId, topics, width, height, compact, colors, sameFieldCite) {
+function draw(ctx, model, view, hoverId, selectedId, topics, width, height, compact, colors, sameFieldCite, pinId) {
   applyFrame(view, model, width, height);
   clampPan(view, model, width, height);
   const dpr = window.devicePixelRatio || 1;
@@ -256,6 +256,16 @@ function draw(ctx, model, view, hoverId, selectedId, topics, width, height, comp
     }
   });
   ctx.globalAlpha = 1;
+  if (pinId != null) {
+    const pinned = model.nodes.find((node) => node.id === pinId);
+    if (pinned) {
+      ring(ctx, pinned, ringPad + 3, compact ? 1.2 : 2.6, "#c9a400");
+      ctx.fillStyle = colors.ink;
+      ctx.font = "700 12px Figtree, Helvetica, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(pinned.label, pinned.x + pinned.r + ringPad + 6, pinned.y - pinned.r - 2);
+    }
+  }
   ctx.restore();
 }
 
@@ -287,7 +297,10 @@ export default function CitationNetwork({
   showRetracted = true,
   compact = false,
   sameFieldCite = false,
+  locateRef = null,
+  pinId = null,
 }) {
+  const pinRef = useRef(pinId);
   const canvasRef = useRef(null);
   const closeRef = useRef(null);
   const viewRef = useRef({ panX: 0, panY: 0, zoom: 1 });
@@ -323,6 +336,11 @@ export default function CitationNetwork({
     selectedRef.current = panel?.id ?? null;
     paintRef.current();
   }, [panel]);
+
+  useEffect(() => {
+    pinRef.current = pinId;
+    paintRef.current();
+  }, [pinId]);
 
   useEffect(() => {
     if (!panel) return undefined;
@@ -370,9 +388,25 @@ export default function CitationNetwork({
         compact,
         themeColors(),
         sameFieldCite,
+        pinRef.current,
       );
     };
     paintRef.current = paint;
+    if (locateRef) {
+      // Screen position of a node (used by the demo's flying paper).
+      locateRef.current = (id) => {
+        const node = model.nodes.find((n) => n.id === id);
+        if (!node) return null;
+        const box = canvas.getBoundingClientRect();
+        const v = viewRef.current;
+        const scale = (v.fit || 1) * v.zoom;
+        return {
+          x: box.left + box.width / 2 + v.panX + (node.x - (v.originX || 0)) * scale,
+          y: box.top + box.height / 2 + v.panY + (node.y - (v.originY || 0)) * scale,
+          r: node.r * scale,
+        };
+      };
+    }
 
     const settle = (steps) => {
       let left = steps;

@@ -77,6 +77,37 @@ export function baseChart(type, labels, datasets, colors, extra = {}) {
   };
 }
 
+/** One line in the Explorer; in the demo scenario a stacked area per field, so you see who the capital comes from. */
+function capitalChart(series, colors) {
+  const fields = series.byField;
+  if (!fields) {
+    return baseChart("line", series.labels, [{
+      label: "Academic capital",
+      data: series.values,
+      borderColor: colors.author,
+      backgroundColor: "transparent",
+      fill: false,
+      tension: 0.15,
+      borderWidth: 1.75,
+      pointRadius: 0,
+      pointHoverRadius: 3,
+      pointHoverBackgroundColor: colors.author,
+    }], colors);
+  }
+  const hues = [colors.series[0], colors.series[1], colors.series[2]];
+  return baseChart("line", series.labels, fields.map((f, i) => ({
+    label: f.name,
+    data: f.values,
+    borderColor: hues[i % hues.length],
+    backgroundColor: `${hues[i % hues.length]}66`,
+    fill: i === 0 ? "origin" : "-1",
+    tension: 0.25,
+    borderWidth: 1.5,
+    pointRadius: 0,
+    pointHoverRadius: 3,
+  })), colors, { scales: { y: { stacked: true } } });
+}
+
 export function buildChartConfigs(data, mixBy, colors) {
   const p = data.portfolio;
   const m = data.market;
@@ -94,18 +125,7 @@ export function buildChartConfigs(data, mixBy, colors) {
 
   return {
     mixNote: byField ? "By field" : "Papers, reviews, replications",
-    capital: baseChart("line", p.charts.capital_over_time.labels, [{
-      label: "Academic capital",
-      data: p.charts.capital_over_time.values,
-      borderColor: colors.author,
-      backgroundColor: "transparent",
-      fill: false,
-      tension: 0.15,
-      borderWidth: 1.75,
-      pointRadius: 0,
-      pointHoverRadius: 3,
-      pointHoverBackgroundColor: colors.author,
-    }], colors),
+    capital: capitalChart(p.charts.capital_over_time, colors),
     mix: baseChart("doughnut", mix.labels, [{
       data: mix.values,
       backgroundColor: mixColors,

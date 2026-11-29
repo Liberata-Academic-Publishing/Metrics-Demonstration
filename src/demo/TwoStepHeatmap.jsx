@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState } from "react";
+import { rgb, themeColors } from "../theme";
+import useThemeColors from "../useTheme";
+
+const PAD_L = 70;
+const PAD_T = 56;
+
+/** Eigenvalues of the normalised Laplacian, smallest first. The jump after the k-th bar is the "eigengap": it sets k. */
+function Scree({ values = [], k }) {
+  if (!values.length) return null;
+  const W = 190;
+  const H = 62;
+  const max = Math.max(0.5, ...values);
+  const bw = W / values.length;
+  return (
+    <svg className="scree" viewBox={`0 0 ${W} ${H + 16}`} role="img" aria-label={`Eigenvalue spectrum: ${k} groups`}>
+      {values.map((v, i) => {
+        const h = Math.max(1.5, (v / max) * H);
+        return <rect key={i} x={i * bw + 2} y={H - h} width={bw - 4} height={h} className={i < k ? "scree-low" : "scree-high"} />;
+      })}
+      <line x1={k * bw} x2={k * bw} y1={0} y2={H} className="scree-gap" />
+      <text x={Math.min(k * bw + 4, W - 60)} y={10} className="scree-label">gap → k = {k}</text>
+      <text x={0} y={H + 12} className="scree-label">eigenvalues of the graph Laplacian</text>
+    </svg>
+  );
+}
+
+/**
+ * Two-step capital graph, author × reviewer block (paper §5.3): cell (i, j) is the capital that author i and
+ * reviewer j created together on shared papers. Scholars are ordered by community, so a group that keeps
+ * reviewing each other shows up as one dense block. A flag to investigate, not a verdict (pair with risk).
+ */
+export default function TwoStepHeatmap({ twoStep }) {
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const geom = useRef({ cell: 1, x0: 0, y0: 0 });
+  const [showRing, setShowRing] = useState(false);
+  const [tip, setTip] = useState(null);
+  const colors = useThemeColors();
+  const scholars = twoStep?.scholars || [];
+  const values = twoStep?.values || [];
+  const n = scholars.length;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    if (!canvas || !wrap || !n) return undefined;
+    const paint = () => {
+      const rect = wrap.getBoundingClientRect();
+      const width = Math.max(1, rect.width);
+      const height = Math.max(1, rect.height);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const theme = themeColors();
+      ctx.fillStyle = theme.sheet;
+      ctx.fillRect(0, 0, width, height);
+      const side = Math.min(width - PAD_L - 12, height - PAD_T - 12);
+      const cell = side / n;
+      const x0 = PAD_L + (width - PAD_L - 12 - side) / 2;
+      const y0 = PAD_T;
+      geom.current = { cell, x0, y0 };
+      let max = 0;
+      values.forEach((row) => row.forEach((v) => { if (v > max) max = v; }));
+      const [r, g, b] = rgb(theme.brand);
+      ctx.fillStyle = theme.empty;
+      ctx.fillRect(x0, y0, side, side);
+      values.forEach((row, i) => row.forEach((v, j) => {
+        if (v <= 0) return;
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.sqrt(v / max)) * 0.95 + 0.05})`;
+        ctx.fillRect(x0 + j * cell, y0 + i * cell, Math.ceil(cell), Math.ceil(cell));
+      }));
+      // community separators
+      ctx.strokeStyle = theme.rule;
+      ctx.lineWidth = 1;
+      let acc = 0;
+      (twoStep.sizes || []).forEach((size) => {
+        acc += size;
+        if (acc >= n) return;
+        ctx.beginPath(); ctx.moveTo(x0 + acc * cell, y0); ctx.lineTo(x0 + acc * cell, y0 + side); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, y0 + acc * cell); ctx.lineTo(x0 + side, y0 + acc * cell); ctx.stroke();
+      });
+      ctx.strokeStyle = theme.ink;
+      ctx.strokeRect(x0, y0, side, side);
+      if (showRing && twoStep.ring?.length) {
+        const pos = twoStep.ring.map((id) => scholars.findIndex((s) => s.id === id)).filter((p) => p >= 0);
+        if (pos.length) {
+          const lo = Math.min(...pos);
+          const hi = Math.max(...pos);
+          ctx.strokeStyle = "#c9a400";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x0 + lo * cell - 2, y0 + lo * cell - 2, (hi - lo + 1) * cell + 4, (hi - lo + 1) * cell + 4);
+        }
+      }
+      ctx.fillStyle = theme.ink;
+      ctx.font = "600 12px Figtree, Helvetica, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Reviewers (columns), grouped into communities", x0 + side / 2, 18);
+      ctx.save();
+      ctx.translate(18, y0 + side / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Authors (rows)", 0, 0);
+      ctx.restore();
+    };
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [twoStep, n, values, scholars, showRing, colors]);
+
+  const onMove = (event) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    const { cell, x0, y0 } = geom.current;
+    const j = Math.floor((event.clientX - rect.left - x0) / cell);
+    const i = Math.floor((event.clientY - rect.top - y0) / cell);
+    if (i < 0 || j < 0 || i >= n || j >= n) { setTip(null); return; }
+    setTip({ x: event.clientX - rect.left + 12, y: event.clientY - rect.top + 12, a: scholars[i].label, r: scholars[j].label, v: values[i][j] });
+  };
+
+  if (!n) return null;
+  return (
+    <figure className="figure twostep">
+      <figcaption>
+        <span className="fig-kicker">Two-step capital graph</span>
+        <span className="fig-title">Capital authors and reviewers created together</span>
+        <button type="button" className={`ring-btn${showRing ? " on" : ""}`} onClick={() => setShowRing((v) => !v)}>
+          {showRing ? "Hide" : "Mark"} the planted ring
+        </button>
+      </figcaption>
+      <div className="twostep-wrap" ref={wrapRef}>
+        <canvas ref={canvasRef} role="img" aria-label="Author by reviewer capital, clustered" onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
+        {tip ? (
+          <div className="network-tip" style={{ left: tip.x, top: tip.y }}>
+            <strong>{tip.a} × {tip.r}</strong>
+            author × reviewer capital {tip.v > 0 ? tip.v.toFixed(3) : "0"}
+          </div>
+        ) : null}
+      </div>
+      <div className="twostep-foot">
+        <Scree values={twoStep.eigenvalues} k={twoStep.k} />
+        <p className="twostep-note">Spectral clustering: the eigenvalues near zero count the groups that barely mix, and the jump after them fixes k.</p>
+      </div>
+      <p className="twostep-note">A dense block is a group that keeps reviewing each other’s work: a flag to investigate, not a verdict. Read it with risk.</p>
+    </figure>
+  );
+}
