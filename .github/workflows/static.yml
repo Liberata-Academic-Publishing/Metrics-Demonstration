@@ -2,9 +2,10 @@
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
+  # Runs on pushes to the default branch, and to the staging branch (which carries this same file),
+  # so pushing the demo branch republishes <site>/staging/ without touching main.
   push:
-    branches: ["main"]
+    branches: ["main", "staging/final-algos"]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -29,8 +30,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -40,6 +43,32 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+
+      # Optional staging copy, served at <site>/staging/. It is built only when the
+      # staging/final-algos branch exists, so a missing branch never blocks the main deploy.
+      - name: Look for the staging branch
+        id: staging
+        run: |
+          if git ls-remote --exit-code --heads origin staging/final-algos >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout staging branch
+        if: steps.staging.outputs.found == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: staging/final-algos
+          path: staging-src
+      - name: Build staging
+        if: steps.staging.outputs.found == 'true'
+        working-directory: staging-src
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../dist/staging
+          cp -r dist/. ../dist/staging/
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
