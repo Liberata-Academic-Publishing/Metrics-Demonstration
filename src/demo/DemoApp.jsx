@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "@fontsource-variable/figtree";
 import "./skin.css";
 import { CORPUS_DEFAULTS } from "../engine";
+import { applyTheme } from "../theme";
 import { evaluate } from "../App";
 import wordmark from "../assets/liberata-wordmark.png";
 import Sidebar from "../components/Sidebar";
@@ -86,6 +87,24 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   useEffect(() => {
     document.documentElement.dataset.skin = "scriptura";
     return () => { delete document.documentElement.dataset.skin; };
+  }, []);
+
+  // The demo is a light, projector-friendly look. A saved or system dark theme would flip the text tokens to light
+  // while the shell and cards stay white (white on white), so hold the page at light while the demo is open.
+  useEffect(() => {
+    const root = document.documentElement;
+    const hold = () => {
+      if (root.dataset.theme === "light" && root.style.colorScheme === "light") return;
+      root.dataset.theme = "light";
+      root.style.colorScheme = "light";
+      window.dispatchEvent(new Event("liberata-theme"));
+    };
+    hold();
+    window.addEventListener("liberata-theme", hold);
+    return () => {
+      window.removeEventListener("liberata-theme", hold);
+      applyTheme();
+    };
   }, []);
   const step = Math.min(stepRaw, cfg.steps.length - 1);
 
