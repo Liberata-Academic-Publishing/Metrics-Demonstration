@@ -29,9 +29,10 @@
   font: inherit; padding: 3px 9px; border: 1px solid var(--rule); background: var(--sheet); color: var(--muted); cursor: pointer;
 }
 .demo-steps button.on { color: var(--ink); border-color: var(--brand); }
-.demo-clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; color: var(--ink); }
-.demo-clock.warn { color: #a16207; }
-.demo-clock.over { color: #b91c1c; }
+.demo-reset {
+  font: inherit; padding: 3px 10px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); cursor: pointer; font-weight: 600;
+}
+.demo-reset:hover { border-color: var(--brand); color: var(--brand); }
 .demo-keys { opacity: 0.8; }
 .demo-stage { flex: 1; min-height: 0; }
 .demo-foot { margin-top: 8px; font-size: 11px; color: var(--muted); }
@@ -161,10 +162,11 @@
 .abstract i { height: 5px; background: var(--rule); opacity: 0.7; }
 .abstract i.short { width: 55%; }
 .drop-hint { margin: 18px 0; padding: 18px 8px; text-align: center; color: var(--muted); border: 2px dashed var(--rule); font-size: 14px; }
-.byline { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
-.byline li { display: grid; grid-template-columns: 34px auto 1fr; align-items: baseline; gap: 8px; font-size: 15px; }
-.byline .ord { font-weight: 800; color: #57534e; }
-.byline em { font-size: 11px; color: var(--muted); }
+.byline { margin: 2px 0 10px; font-size: 16px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.byline .by-name { white-space: nowrap; }
+.byline sup { font-size: 10px; font-weight: 600; color: var(--muted); margin-left: 1px; }
+.byline-empty { color: var(--muted); font-weight: 400; font-style: italic; }
+.byline-note { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .facts { margin: 12px 0 0; display: grid; gap: 4px; }
 .facts div { display: flex; align-items: baseline; gap: 10px; }
 .facts dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); width: 128px; flex: none; }
@@ -244,3 +246,79 @@
 .burst i { position: absolute; width: 9px; height: 9px; animation: fly 1.3s ease-out forwards; }
 @keyframes fly { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stamp, .burst i, .score b, .credits .share, .credits .cap { animation: none; } }
+
+/* Shares graph (Graphs, step 3): the shares matrix drawn as lines from papers to people */
+.shares-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.shares-pair .shares-matrix { overflow-x: auto; }
+.shares-pair .sm-table th, .shares-pair .sm-table td { padding: 7px 9px; min-width: 48px; font-size: 14px; }
+.shares-graph svg { width: 100%; height: auto; max-height: 62vh; margin-top: 8px; }
+.sg-head { font-size: 12px; fill: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.sg-label { font-size: 13px; fill: var(--ink); }
+.sg-edge { fill: none; stroke: var(--track, #b9b6ad); opacity: 0.5; stroke-linecap: round; animation: sg-in 500ms ease both; }
+.sg-edge.hero { stroke: #c9a100; opacity: 0.95; }
+.sg-share { font-size: 14px; font-weight: 700; fill: #7a5c00; paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; }
+.sg-paper { fill: var(--sidebar); stroke: var(--rule); }
+.sg-paper.hero { fill: #fff7cc; stroke: #c9a100; }
+.sg-person { fill: var(--muted); opacity: 0.8; }
+.sg-person.hero { fill: var(--brand); opacity: 1; }
+@keyframes sg-in { from { opacity: 0; } }
+:root[data-theme="dark"] .sg-paper.hero { fill: #3b3410; }
+.row-reviewer-time .who-sub { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.row-reviewer-time .x-gap { display: block; }
+.uplift { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 6px 0 8px; color: var(--ink); }
+.uplift input { width: 140px; accent-color: var(--brand); }
+.uplift small { color: var(--muted); }
+
+/* ───────────── Graph scene and neighbourhood matrix ───────────── */
+.graph-step { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.graph-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; min-height: 0; }
+.graph-step.with-matrix .graph-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.gscene { border: 1px solid var(--rule); border-radius: 16px; padding: 8px 8px 10px; background: #fff; }
+.gscene svg { width: 100%; height: auto; max-height: 62vh; display: block; }
+.gs-cite { stroke: var(--ink); fill: none; transition: stroke-width 700ms ease, opacity 700ms ease; }
+.gs-headpath { fill: var(--ink); opacity: 0.7; }
+.gs-wlabel { font-size: 13px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.gs-node { fill: var(--c1); stroke: #fff; stroke-width: 2; transition: r 700ms ease; }
+.gs-node.field-A { fill: var(--c1); } .gs-node.field-B { fill: var(--c2); } .gs-node.field-C { fill: var(--c3); }
+.gs-paper { transition: opacity 600ms ease; }
+.gs-paper.dim { opacity: 0.3; }
+.gs-paper.hero .gs-node { stroke: #f59e0b; stroke-width: 4; }
+.gs-plabel { font-size: 14px; fill: var(--muted); }
+.gs-paper.hero .gs-plabel { fill: var(--ink); font-weight: 600; }
+.gs-pval { font-size: 12px; font-weight: 600; fill: #fff; pointer-events: none; }
+.gs-line { fill: none; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: round; transition: stroke-width 700ms ease, stroke-opacity 600ms ease, stroke-dashoffset 900ms ease; }
+.gs-line.on { stroke-dashoffset: 0; }
+.gs-line.role-author { stroke: var(--role-author); } .gs-line.role-reviewer { stroke: var(--role-reviewer); } .gs-line.role-replicator { stroke: var(--role-replicator); }
+.gs-person { opacity: 0; transition: opacity 600ms ease 250ms, transform 700ms ease; }
+.gs-person.on { opacity: 1; }
+.gs-pnode { transition: r 700ms ease; stroke: #fff; stroke-width: 2; }
+.gs-person.role-author .gs-pnode { fill: var(--role-author); } .gs-person.role-reviewer .gs-pnode { fill: var(--role-reviewer); } .gs-person.role-replicator .gs-pnode { fill: var(--role-replicator); }
+.gs-name { font-size: 13px; fill: var(--muted); } .gs-name.hero { fill: var(--ink); font-weight: 600; }
+.gs-val { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.gs-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; list-style: none; margin: 4px 8px 0; padding: 0; font-size: 12px; color: var(--muted); }
+.gs-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.gs-legend .sw.role-author { background: var(--role-author); } .gs-legend .sw.role-reviewer { background: var(--role-reviewer); } .gs-legend .sw.role-replicator { background: var(--role-replicator); }
+.gs-legend button { font: inherit; font-size: 12px; padding: 3px 12px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; }
+.gs-legend button.on { background: rgba(19, 132, 255, 0.08); color: var(--brand); border-color: #b9dbff; font-weight: 500; }
+.gs-note { flex: 1; min-width: 220px; }
+.gscene.no-anim * { transition: none !important; }
+
+.nmatrix { padding: 12px 14px; }
+.nmatrix table { border-collapse: separate; border-spacing: 2px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.nmatrix th, .nmatrix td { font-size: 11px; text-align: center; padding: 0; }
+.nmatrix tbody th { text-align: left; padding-right: 10px; font-weight: 500; font-size: 13px; white-space: nowrap; color: var(--ink); }
+.nmatrix tr.hero th { color: var(--brand); font-weight: 600; }
+.nmatrix .blk { padding: 4px 0; font-size: 11px; font-weight: 600; border-radius: 6px; }
+.nmatrix .blk.role-author { background: var(--role-author-tint); color: var(--role-author); }
+.nmatrix .blk.role-reviewer { background: var(--role-reviewer-tint); color: var(--role-reviewer); }
+.nmatrix .blk.role-replicator { background: var(--role-replicator-tint); color: var(--role-replicator); }
+.nmatrix .names th { height: 22px; font-weight: 500; font-size: 10px; color: var(--muted); }
+.nm-scroll { overflow-x: auto; }
+.nmatrix td.nm-cell { width: 22px; min-width: 22px; height: 30px; font-size: 10px; border-radius: 6px; background: #f4f6f9; color: var(--ink); font-weight: 600; }
+.nmatrix td.nm-cell.on { background: color-mix(in srgb, var(--rc) calc(var(--a) * 100%), #fff); }
+.nmatrix td.role-author { --rc: var(--role-author); } .nmatrix td.role-reviewer { --rc: var(--role-reviewer); } .nmatrix td.role-replicator { --rc: var(--role-replicator); }
+.nmatrix td.sum, .nmatrix th.sum { font-weight: 600; padding-left: 8px; color: var(--ink); font-size: 12px; }
+.nmatrix tr.hero td.nm-cell.on { box-shadow: 0 0 0 2px #f59e0b; }
+
+.nmatrix td.nm-cell.blk-end { margin-right: 4px; }
+.nmatrix .blk { padding: 4px 6px; }

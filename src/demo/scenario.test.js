@@ -155,3 +155,114 @@ test("AC over time is not a straight ramp (demo scenario), and C fades while A t
   const stacked = s.byField.reduce((a, f) => a + f.values[f.values.length - 1], 0);
   assert.ok(Math.abs(total - stacked) < 1e-6, "fields add up to the total");
 });
+
+// ───── Round 5: reviewer on m1, the Graphs scene, and the engineered middle authors ─────
+const V = { subsetMode: "all", topN: 10, contributorIndex: null, topic: "all", funding: 1000, normalised: false };
+function demoWith(hero, ring = true) {
+  const s = shareParams(CORPUS_DEFAULTS.creditInequality);
+  return generateCorpus({
+    numManuscripts: 60, numContributors: 90, citationDensity: 1, retractionScale: 1, seed: CORPUS_DEFAULTS.seed,
+    sharesDist: s.sharesDist, paretoAlpha: s.paretoAlpha, hero, fields: DEMO_FIELDS, correction: "weighted", ring,
+  });
+}
+
+test("m1 carries the Concept's reviewer: authors give up their share, shares still sum to 1, w stays 1.5", () => {
+  const c = demoWith({ shares: [50, 30, 20], reviewerShare: 0.05 });
+  const rows = c.shares[c.hero.paper];
+  assert.equal(rows.length, 4);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !~ ${b}`);
+  near(rows.reduce((a, r) => a + r.share, 0), 1);
+  near(rows[0].share, 0.475); near(rows[1].share, 0.285); near(rows[2].share, 0.19);
+  assert.equal(rows[3].role, "reviewer");
+  near(rows[3].share, 0.05);
+  assert.equal(c.names[rows[3].person], "Reviewer 1");
+  const w = c.citations.filter((e) => e.cited === c.hero.paper).reduce((a, e) => a + e.weight, 0);
+  near(w, 1.5);
+});
+
+test("scene follows the paper's notation: contributors c1..cn, three role blocks over the same contributors", () => {
+  const c = demoWith({ shares: [50, 30, 20], reviewerShare: 0.05 });
+  const sc = computeMetrics(c, V).scene;
+  assert.deepEqual(sc.papers.slice(0, 4).map((p) => p.label), ["m1", "Paper X", "Paper Y", "Paper Z"]);
+  assert.deepEqual(sc.papers.filter((p) => p.family).map((p) => p.label), ["m1", "Paper X", "Paper Y"]);
+  assert.ok(Math.abs(sc.papers[0].w - 1.5) < 1e-9);
+  // m1's contributors: three authors c1..c3 and the reviewer c4
+  const mine = sc.people.filter((p) => p.paper === sc.hero);
+  assert.deepEqual(mine.map((p) => [p.label, p.role]), [["c1", "author"], ["c2", "author"], ["c3", "author"], ["c4", "reviewer"]]);
+  // one numbering for everyone: no label is shared by two different people, and every label is c<number>
+  const byLabel = new Map();
+  sc.people.forEach((p) => {
+    assert.match(p.label, /^c\d+$/);
+    assert.equal(byLabel.get(p.label) ?? p.person, p.person);
+    byLabel.set(p.label, p.person);
+  });
+  assert.equal(sc.contributors.length, byLabel.size);
+  // the same contributor can hold two roles (an author node and a replicator node), as in G_S
+  const roles = new Map();
+  sc.people.forEach((p) => roles.set(p.label, new Set([...(roles.get(p.label) || []), p.role])));
+  assert.ok([...roles.values()].some((r) => r.size > 1), "some contributor has more than one role node");
+  for (const paper of sc.papers.filter((p) => p.family)) {
+    const total = sc.people.filter((p) => p.paper === paper.id).reduce((a, p) => a + p.share, 0);
+    assert.ok(total > 0.97 && total <= 1 + 1e-9, `${paper.label} shares sum ${total}`);
+  }
+  assert.ok(!sc.people.some((p) => /Scholar|reviewer \d|author$/i.test(p.label)), "no arbitrary or role-prefixed names on screen");
+});
+
+test("engineered middle authors: high by citations, low by capital (rank shift of 8 or more places)", () => {
+  const c = demoWith({ shares: [50, 30, 20] });
+  assert.equal(c.middle.length, 2);
+  const nodes = computeMetrics(c, V).authorNetwork.nodes;
+  const rank = (key) => {
+    const order = nodes.map((n, i) => [key(n), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    const r = new Array(nodes.length);
+    order.forEach(([, i], k) => { r[i] = k + 1; });
+    return r;
+  };
+  const byCites = rank((n) => n.citations);
+  const byCap = rank((n) => n.metrics.academicCapital);
+  c.middle.forEach((id) => {
+    const k = nodes.findIndex((n) => n.id === id);
+    assert.ok(byCites[k] <= 8, `middle author cite rank ${byCites[k]}`);
+    assert.ok(byCap[k] - byCites[k] >= 8, `rank shift ${byCap[k] - byCites[k]}`);
+  });
+});
+
+test("without the demo ring flag there are no engineered middle authors", () => {
+  assert.deepEqual(demoWith({ shares: [5, 3, 2] }, false).middle, []);
+});
+
+test("grown two-step example: same numbering as the scene, T = A^T P, and the example is larger than the three-paper scene", () => {
+  const c = demoWith({ shares: [50, 30, 20], reviewerShare: 0.05 });
+  const sc = computeMetrics(c, V).scene;
+  const g = sc.grown;
+  assert.equal(g.papers.length, 5);
+  assert.ok(g.contributors.length > sc.contributors.filter((x) => sc.people.some((p) => p.person === x.person && p.role !== "replicator")).length - 1);
+  // labels agree with the three-paper scene for the people they share
+  const label = new Map(sc.contributors.map((x) => [x.person, x.label]));
+  g.contributors.forEach((x) => { if (label.has(x.person)) assert.equal(x.label, label.get(x.person)); });
+  // m1's row: authors c1..c3 (.71, .43, .29) and reviewer c4 (.08)
+  const idx = (lab) => g.contributors.findIndex((x) => x.label === lab);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.006, `${a} !~ ${b}`);
+  near(g.A[0][idx("c1")], 0.7125); near(g.A[0][idx("c2")], 0.4275); near(g.A[0][idx("c3")], 0.285); near(g.P[0][idx("c4")], 0.075);
+  // T[c1][c4] on m1 alone is author capital x reviewer capital
+  near(g.A[0][idx("c1")] * g.P[0][idx("c4")], 0.0534);
+  // total mass of T equals the sum over papers of (author capital) x (reviewer capital)
+  const n = g.contributors.length;
+  let direct = 0; let viaT = 0;
+  g.papers.forEach((_, m) => { direct += g.A[m].reduce((a, b) => a + b, 0) * g.P[m].reduce((a, b) => a + b, 0); });
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.papers.forEach((_, m) => { viaT += g.A[m][i] * g.P[m][j]; });
+  near(direct, viaT);
+});
+
+test("market distributions: one value per paper behind each average", () => {
+  const c = demoWith({ shares: [50, 30, 20] });
+  const m = computeMetrics(c, V).market;
+  const d = m.charts.dist;
+  assert.equal(d.reviewer.length, 60);
+  assert.equal(d.replicator.length, 60);
+  const mean = (a, f = (x) => x.value) => a.reduce((s, x) => s + f(x), 0) / a.length;
+  assert.ok(Math.abs(mean(d.quality) - m.impact_of_quality_control.value) < 1e-9);
+  const wsum = d.relative.reduce((s, x) => s + x.weight, 0);
+  assert.ok(Math.abs(d.relative.reduce((s, x) => s + x.weight * x.value, 0) / wsum - m.relative_performance.value) < 0.02);
+  assert.ok(d.reviewer.some((x) => x.value === 0) && d.reviewer.some((x) => x.value > 0.5), "zero-inflated with a tail");
+});

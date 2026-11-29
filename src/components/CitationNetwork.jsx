@@ -30,7 +30,7 @@ function buildModel(network, compact) {
       weight: link.weight || 1,
     }))
     .filter((link) => link.source && link.target && link.source !== link.target);
-  return { nodes, links };
+  return { nodes, links, emphasis: Boolean(network.emphasis) };
 }
 
 function tick(model, forceScale = 1, speedLimit = Infinity) {
@@ -217,9 +217,11 @@ function draw(ctx, model, view, hoverId, selectedId, topics, width, height, comp
     ctx.beginPath();
     ctx.moveTo(link.source.x, link.source.y);
     ctx.lineTo(link.target.x, link.target.y);
-    ctx.strokeStyle = hot ? colors.ink : colors.track;
-    ctx.globalAlpha = hot ? 0.9 : faded ? (citers ? 0.07 : 0.18) : 0.55;
-    ctx.lineWidth = compact
+    // emphasis (the demo's weighted view): weight is 0..1 of the heaviest citation, so a long reference list is a faint hairline.
+    const wn = model.emphasis ? Math.min(1, Math.max(0, link.weight)) : null;
+    ctx.strokeStyle = hot || (wn !== null && wn > 0.55) ? colors.ink : colors.track;
+    ctx.globalAlpha = hot ? 0.9 : faded ? (citers ? 0.07 : 0.18) : wn !== null ? 0.08 + 0.85 * wn : 0.55;
+    ctx.lineWidth = wn !== null ? (hot ? 1 : 0) + 0.3 + 3.6 * wn : compact
       ? (hot ? 0.7 : 0.2) + Math.min(0.9, Math.sqrt(link.weight || 1) * 0.16)
       : (hot ? 1.35 : 0.45) + Math.min(3.2, Math.sqrt(link.weight || 1) * 0.7);
     ctx.stroke();

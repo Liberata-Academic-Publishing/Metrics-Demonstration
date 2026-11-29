@@ -5,8 +5,11 @@ import useThemeColors from "../useTheme";
 const PAD_L = 70;
 const PAD_T = 56;
 
+/** One colour per community, shared by the heatmap bands and the network view. */
+export const COMMUNITY_COLORS = ["#1384ff", "#ff69a2", "#050599", "#0fa5a0", "#8b5cf6", "#84cc16", "#64748b"];
+
 /** Eigenvalues of the normalised Laplacian, smallest first. The jump after the k-th bar is the "eigengap": it sets k. */
-function Scree({ values = [], k }) {
+export function Scree({ values = [], k }) {
   if (!values.length) return null;
   const W = 190;
   const H = 62;
@@ -30,11 +33,13 @@ function Scree({ values = [], k }) {
  * reviewer j created together on shared papers. Scholars are ordered by community, so a group that keeps
  * reviewing each other shows up as one dense block. A flag to investigate, not a verdict (pair with risk).
  */
-export default function TwoStepHeatmap({ twoStep }) {
+export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp, onRing, showScree = true }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const geom = useRef({ cell: 1, x0: 0, y0: 0 });
-  const [showRing, setShowRing] = useState(false);
+  const [ringState, setRingState] = useState(false);
+  const showRing = ringProp ?? ringState;
+  const setShowRing = onRing ? (fn) => onRing(fn(showRing)) : setRingState;
   const [tip, setTip] = useState(null);
   const colors = useThemeColors();
   const scholars = twoStep?.scholars || [];
@@ -94,6 +99,23 @@ export default function TwoStepHeatmap({ twoStep }) {
           ctx.strokeRect(x0 + lo * cell - 2, y0 + lo * cell - 2, (hi - lo + 1) * cell + 4, (hi - lo + 1) * cell + 4);
         }
       }
+      // Community colour bands outside the axes: the same colours as the network view.
+      let from = 0;
+      (twoStep.sizes || []).forEach((size, c) => {
+        ctx.fillStyle = COMMUNITY_COLORS[c % COMMUNITY_COLORS.length];
+        ctx.fillRect(x0 + from * cell, y0 - 17, size * cell - 1, 4);
+        ctx.fillRect(x0 - 17, y0 + from * cell, 4, size * cell - 1);
+        from += size;
+      });
+      // Contributors of the worked example: orange ticks along the axes, and a faint frame around their cells.
+      if (mark.length) {
+        const idx = mark.map((id) => scholars.findIndex((s) => s.id === id)).filter((p) => p >= 0);
+        ctx.fillStyle = "#f1833e";
+        idx.forEach((p) => {
+          ctx.fillRect(x0 - 9, y0 + p * cell, 6, Math.max(2.5, cell));
+          ctx.fillRect(x0 + p * cell, y0 - 9, Math.max(2.5, cell), 6);
+        });
+      }
       ctx.fillStyle = theme.ink;
       ctx.font = "600 12px Figtree, Helvetica, sans-serif";
       ctx.textAlign = "center";
@@ -108,7 +130,7 @@ export default function TwoStepHeatmap({ twoStep }) {
     const observer = new ResizeObserver(paint);
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, [twoStep, n, values, scholars, showRing, colors]);
+  }, [twoStep, n, values, scholars, showRing, colors, mark]);
 
   const onMove = (event) => {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -138,10 +160,12 @@ export default function TwoStepHeatmap({ twoStep }) {
           </div>
         ) : null}
       </div>
-      <div className="twostep-foot">
-        <Scree values={twoStep.eigenvalues} k={twoStep.k} />
-        <p className="twostep-note">Spectral clustering: the eigenvalues near zero count the groups that barely mix, and the jump after them fixes k.</p>
-      </div>
+      {showScree ? (
+        <div className="twostep-foot">
+          <Scree values={twoStep.eigenvalues} k={twoStep.k} />
+          <p className="twostep-note">Spectral clustering: the eigenvalues near zero count the groups that barely mix, and the jump after them fixes k.</p>
+        </div>
+      ) : null}
       <p className="twostep-note">A dense block is a group that keeps reviewing each other’s work: a flag to investigate, not a verdict. Read it with risk.</p>
     </figure>
   );

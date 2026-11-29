@@ -300,6 +300,7 @@ function generateCorpus(settings) {
     return paper.people.length ? shareRow(rng, paper.people, sharesDist, paretoAlpha) : [];
   });
   ringShares(ring, shares);
+  const middle = plantMiddle(papers, citeCount, pools, topics, shares, heroInfo ? [heroInfo.paper, ...heroInfo.citedBy] : [], settings.ring);
   const fieldStats = FIELDS.map((field, i) => {
     const inField = papers.map((p, j) => j).filter((j) => papers[j].primary === field.name);
     const capital = inField.reduce((sum, j) => sum + received[j], 0);
@@ -326,6 +327,7 @@ function generateCorpus(settings) {
     heroInfo.people.forEach((person, k) => {
       names[person] = (settings.hero.names && settings.hero.names[k]) || `Author ${k + 1}`;
     });
+    if (heroInfo.reviewer != null) names[heroInfo.reviewer] = "Reviewer 1";
   }
 
   const author = Array.from({ length: N }, () => new Array(M).fill(0));
@@ -384,7 +386,7 @@ function generateCorpus(settings) {
   papers.forEach((paper) => { delete paper.people; });
 
   return {
-    demo: Boolean(settings.fields), fieldStats, correction, ring, names, hero: heroInfo ? { paper: heroInfo.paper, people: heroInfo.people, citedBy: heroInfo.citedBy } : null,
+    demo: Boolean(settings.fields), fieldStats, correction, ring, names, middle: middle ? middle.members : [], hero: heroInfo ? { paper: heroInfo.paper, people: heroInfo.people, reviewer: heroInfo.reviewer, citedBy: heroInfo.citedBy } : null,
     M, N, papers, topics, shares, incoming, citeCount, nCitations: citations.length, citationMass, citations,
     author, reviewer, replicator, retAuthor, retReviewer, retReplicator,
     settings: {
@@ -449,6 +451,109 @@ function planRing(papers, citations, citeCount, pools, topics, fields, enabled, 
     });
   });
   return { members, paperIdx };
+}
+
+/**
+ * Engineered feature for the demo (labelled as such): two "middle authors" in Field A who sit on several of the field's
+ * most-cited papers with a tiny share each (3%). Citation counts rank them high; capital ranks them low.
+ * Edits the share rows (renormalised) after they are drawn; returns { members, papers } or null.
+ */
+function plantMiddle(papers, citeCount, pools, topics, shares, avoid, enabled) {
+  if (!enabled) return null;
+  const pool = pools[0] || [];
+  if (pool.length < 8) return null;
+  const skip = new Set(avoid);
+  // The two Field A scholars with the fewest papers of their own, so their capital comes almost only from these 3% shares.
+  const appearances = (person) => shares.reduce((n, rows) => n + (rows.some((row) => row.person === person) ? 1 : 0), 0);
+  const members = pool.filter((person) => !skip.has(person) && !(shares[avoid[0]] || []).some((row) => row.person === person))
+    .sort((a, b) => appearances(a) - appearances(b) || b - a).slice(0, 2);
+  if (members.length < 2) return null;
+  const top = papers.map((p, i) => i)
+    .filter((i) => papers[i].primary === topics[0] && !skip.has(i) && shares[i].length >= 3)
+    .sort((a, b) => citeCount[b] - citeCount[a] || a - b)
+    .slice(0, 6);
+  const touched = [];
+  top.forEach((i, k) => {
+    const who = members.filter((_, m) => (m === 0 ? k < 4 : k >= 2)).filter((person) => !shares[i].some((row) => row.person === person));
+    if (!who.length) return;
+    const added = 0.03 * who.length;
+    shares[i] = [...shares[i].map((row) => ({ ...row, share: row.share * (1 - added) })), ...who.map((person) => ({ person, share: 0.03, role: "author" }))];
+    touched.push(i);
+  });
+  return touched.length ? { members, papers: touched } : null;
+}
+
+/**
+ * The demo's neighbourhood of m1: m1, the two papers that cite it (Paper X with one reference, Paper Y with two), Paper Y's
+ * other reference (Paper Z, shown as context) and a few papers around Z. People are listed for m1, X and Y only.
+ * Follows the paper's notation: contributors c in C, each with an author node, a peer reviewer node and a replicator node
+ * (the three role blocks S_A, S_P, S_R share one contributor set). Contributors are numbered c1, c2, ... in order of
+ * appearance: m1's authors, its reviewer, then the people on Paper X and Paper Y.
+ */
+function buildScene(corpus) {
+  if (!corpus.demo || !corpus.hero) return null;
+  const { papers, citations, shares } = corpus;
+  const h = corpus.hero;
+  const [c1, c2] = h.citedBy;
+  const other = citations.find((e) => e.citing === c2 && e.cited !== h.paper)?.cited;
+  if (other == null) return null;
+  const family = [h.paper, c1, c2];
+  const around = new Set();
+  citations.forEach((e) => {
+    if (e.cited === other && !family.includes(e.citing)) around.add(e.citing);
+    if (e.citing === other && !family.includes(e.cited)) around.add(e.cited);
+  });
+  const incomingCount = (i) => citations.filter((e) => e.cited === i).length;
+  const extra = [...around].sort((a, b) => incomingCount(b) - incomingCount(a) || a - b).slice(0, 3);
+  const ids = [...family, other, ...extra];
+  const label = (i) => (i === h.paper ? "m1" : i === c1 ? "Paper X" : i === c2 ? "Paper Y" : i === other ? "Paper Z" : `Paper ${String.fromCharCode(65 + ids.indexOf(i) - 4)}`);
+  const w = (i) => citations.filter((e) => e.cited === i).reduce((sum, e) => sum + e.weight, 0);
+  const sceneId = new Map(ids.map((id, k) => [id, k]));
+  const ROLE_ORDER = { author: 0, reviewer: 1, replicator: 2 };
+
+  // Number the contributors c1, c2, ... in order of first appearance (authors first on each paper, larger shares first).
+  const number = new Map();
+  const rows = [];
+  family.forEach((paper) => {
+    [...(shares[paper] || [])]
+      .filter((row) => row.share >= 0.005)
+      .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || b.share - a.share)
+      .forEach((row) => {
+        if (!number.has(row.person)) number.set(row.person, number.size + 1);
+        rows.push({ paper, person: row.person, contributor: number.get(row.person), label: `c${number.get(row.person)}`, role: row.role, share: row.share, capital: row.share * w(paper) });
+      });
+  });
+  const famContributors = [...number.entries()].map(([person, n]) => ({ person, n, label: `c${n}` }));
+
+  // A slightly larger example for the two-step graph: m1, X, Y, Z and one more paper. Only the author and peer reviewer
+  // blocks matter for S_A S_P, so replicators are left out here. Numbering continues from c11 for the new people.
+  const gIds = [h.paper, c1, c2, other, ...(extra.length ? [extra[0]] : [])];
+  const gRows = [];
+  gIds.forEach((paper) => {
+    [...(shares[paper] || [])]
+      .filter((row) => row.share >= 0.005 && row.role !== "replicator")
+      .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || b.share - a.share)
+      .forEach((row) => {
+        if (!number.has(row.person)) number.set(row.person, number.size + 1);
+        gRows.push({ paper, person: row.person, role: row.role, capital: row.share * w(paper) });
+      });
+  });
+  const gContrib = [...new Set(gRows.map((r) => r.person))].sort((x, y) => number.get(x) - number.get(y)).map((person) => ({ person, n: number.get(person), label: `c${number.get(person)}` }));
+  const gIndex = new Map(gContrib.map((c, k) => [c.person, k]));
+  const block = (role) => gIds.map((paper) => {
+    const row = new Array(gContrib.length).fill(0);
+    gRows.filter((r) => r.paper === paper && r.role === role).forEach((r) => { row[gIndex.get(r.person)] += r.capital; });
+    return row;
+  });
+
+  return {
+    papers: ids.map((id) => ({ id, label: label(id), field: papers[id].primary, year: papers[id].year, count: incomingCount(id), w: w(id), family: family.includes(id) })),
+    links: citations.filter((e) => sceneId.has(e.citing) && sceneId.has(e.cited)).map((e) => ({ source: e.citing, target: e.cited, weight: e.weight })),
+    contributors: famContributors,
+    people: rows,
+    grown: { papers: gIds.map((id) => ({ id, label: label(id), w: w(id) })), contributors: gContrib, A: block("author"), P: block("reviewer") },
+    hero: h.paper,
+  };
 }
 
 function ringShares(ring, shares) {
@@ -597,6 +702,9 @@ function applyHero(papers, citations, citeCount, pools, topics, hero, fields) {
   const people = pool.slice(0, Math.min(shares.length, pool.length));
   if (people.length !== shares.length) return null;
   const total = shares.reduce((a, b) => a + b, 0);
+  // Optional reviewer who holds part of the paper (the Concept's Reviewer 1): the authors give up `r` between them.
+  const r = hero.reviewerShare > 0 && hero.reviewerShare < 0.9 && pool.length > people.length ? hero.reviewerShare : 0;
+  const reviewer = r > 0 ? pool[people.length] : null;
 
   heroPaper.retracted = false;
   heroPaper.label = "m1";
@@ -630,8 +738,12 @@ function applyHero(papers, citations, citeCount, pools, topics, hero, fields) {
   return {
     paper: heroIdx,
     people,
+    reviewer,
     citedBy: [c1, c2],
-    rows: people.map((person, k) => ({ person, share: shares[k] / total, role: "author" })),
+    rows: [
+      ...people.map((person, k) => ({ person, share: (shares[k] / total) * (1 - r), role: "author" })),
+      ...(reviewer != null ? [{ person: reviewer, share: r, role: "reviewer" }] : []),
+    ],
   };
 }
 
@@ -1125,6 +1237,7 @@ function computeMetrics(corpus, view) {
   ), 0);
   let qualitySum = 0;
   let qualityCount = 0;
+  const qualityPer = [];
   viewPapers.forEach((paperIndex, index) => {
     const start = paths.years.indexOf(papers[paperIndex].year);
     const end = paths.years.indexOf(papers[paperIndex].year + 1);
@@ -1135,6 +1248,7 @@ function computeMetrics(corpus, view) {
     if (Math.abs(fieldDelta) < 1e-12) return;
     qualitySum += paperDelta / fieldDelta;
     qualityCount += 1;
+    qualityPer.push({ value: paperDelta / fieldDelta, field: papers[paperIndex].primary });
   });
   const qualityImpact = qualityCount ? qualitySum / qualityCount : 0;
 
@@ -1418,6 +1532,7 @@ function computeMetrics(corpus, view) {
     authorNetwork,
     capitalMatrix,
     sharesMatrix,
+    scene: buildScene(corpus),
     referencesMatrix,
     twoStep: (() => {
       const T = twoStepAuthorReviewer(corpus.author, corpus.reviewer, N, M);
@@ -1494,6 +1609,15 @@ function computeMetrics(corpus, view) {
       impact_of_quality_control: metric(qualityImpact),
       charts: {
         fmp: { labels: activeTopics, reviewer: fmpReviewer, replicator: fmpReplicator },
+        premium: { labels: activeTopics, reviewer: premiumReviewer, replicator: premiumReplicator },
+        // One value per paper behind each average, for the demo's distribution cards.
+        dist: {
+          reviewer: viewPapers.map((i) => ({ value: sumRole("reviewer", [i], everyone), field: papers[i].primary })),
+          replicator: viewPapers.map((i) => ({ value: sumRole("replicator", [i], everyone), field: papers[i].primary })),
+          relative: paperMu.map((mu, k) => ({ value: Math.abs(fieldMu[k]) > 1e-10 ? mu / fieldMu[k] : null, weight: paperCap[k], field: papers[viewPapers[k]].primary })).filter((d) => d.value !== null),
+          quality: qualityPer,
+        },
+        history: { years: paths.years, reviewer: reviewerHistory, replicator: replicatorHistory },
       },
     },
     distribution: {

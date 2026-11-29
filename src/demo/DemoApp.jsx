@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import "@fontsource-variable/figtree";
+import "./skin.css";
 import { CORPUS_DEFAULTS } from "../engine";
 import { evaluate } from "../App";
-import Masthead from "../components/Masthead";
+import wordmark from "../assets/liberata-wordmark.png";
 import Sidebar from "../components/Sidebar";
 import Measures from "../components/Measures";
-import Figures from "../components/Figures";
-import CitationNetwork from "../components/CitationNetwork";
 import Concept from "./Concept";
 import FlyingPaper from "./FlyingPaper";
-import SharesMatrix from "./SharesMatrix";
-import Productivity from "./Productivity";
-import TwoStepHeatmap from "./TwoStepHeatmap";
-import { SECTIONS, presetFor, sectionById } from "./sections";
+import GraphsStage from "./GraphsStage";
+import { MarketView, PortfolioView } from "./Views";
+import { SECTIONS, presetFor, sectionById, stepInto } from "./sections";
 import "./demo.css";
 
 
@@ -34,22 +33,6 @@ const BASE = {
 
 const go = (section, step = 0) => {
   window.location.hash = `#/demo/${section}${step ? `/${step}` : ""}`;
-};
-
-function useStopwatch(resetKey) {
-  const [ms, setMs] = useState(0);
-  useEffect(() => {
-    const t0 = performance.now();
-    setMs(0);
-    const id = setInterval(() => setMs(performance.now() - t0), 250);
-    return () => clearInterval(id);
-  }, [resetKey]);
-  return ms;
-}
-
-const clock = (ms) => {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
 function Outlook() {
@@ -79,8 +62,31 @@ function Outlook() {
   );
 }
 
+const BLURB = {
+  concept: "Who gets credit for a piece of scholarly work, and how much?",
+  graphs: "Citations, shares and capital, drawn on the same papers.",
+  market: "Quality control has a price, and it differs by field.",
+  portfolio: "Fairness, diversity and risk, for one scholar or a whole field.",
+  outlook: "What the Algos team built, and what comes next.",
+};
+
+function NavIcon({ id }) {
+  const common = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.25, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
+  if (id === "concept") return <svg {...common}><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" /></svg>;
+  if (id === "graphs") return <svg {...common}><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>;
+  if (id === "market") return <svg {...common}><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></svg>;
+  if (id === "portfolio") return <svg {...common}><path d="M21 12A9 9 0 1 1 12 3v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>;
+  return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M16 8l-2 6-6 2 2-6z" /></svg>;
+}
+
 export default function DemoApp({ section: sectionId, step: stepRaw }) {
   const cfg = sectionById(sectionId);
+
+  // The Scriptura look applies only while the demo is on screen.
+  useEffect(() => {
+    document.documentElement.dataset.skin = "scriptura";
+    return () => { delete document.documentElement.dataset.skin; };
+  }, []);
   const step = Math.min(stepRaw, cfg.steps.length - 1);
 
   const [settings, setSettings] = useState(BASE);
@@ -92,6 +98,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
     () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   );
   const [fly, setFly] = useState(null);
+  const [runKey, setRunKey] = useState(0);
   const landed = useRef(null);
   const locateRef = useRef(null);
   const heroRowRef = useRef(null);
@@ -100,9 +107,10 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   // The builder's paper becomes m1 in the live corpus.
   const hero = useMemo(() => {
     const authors = builder.contributors.filter((c) => c.days > 0);
-    if (!authors.length) return { shares: [5, 3, 2], names: ["Author 1", "Author 2", "Author 3"] };
-    return { shares: authors.map((c) => c.days), names: authors.map((c) => c.name) };
-  }, [builder.contributors]);
+    const reviewerShare = builder.reviewer && builder.offered > 0.001 ? builder.offered : 0;
+    if (!authors.length) return { shares: [50, 30, 20], names: ["Author 1", "Author 2", "Author 3"], reviewerShare };
+    return { shares: authors.map((c) => c.days), names: authors.map((c) => c.name), reviewerShare };
+  }, [builder.contributors, builder.reviewer, builder.offered]);
 
   const evalKey = JSON.stringify({ settings, hero });
   const [data, setData] = useState(() => evaluate({ ...BASE, hero }));
@@ -122,54 +130,44 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [evalKey]);
 
-  // "Today": the same corpus counted the traditional way (every citation = 1). Separate from the Fairness toggle.
-  const inGraphs = sectionId === "graphs";
-  const todayData = useMemo(
-    () => (inGraphs ? evaluate({ ...settings, hero, correction: "counts" }) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [inGraphs, JSON.stringify({ ...settings, correction: 0 }), hero],
-  );
-  // Liberata view: node area follows capital received, arrow width follows the weight each citation carries.
-  // Node area is rescaled so the total matches the "Today" picture; only the redistribution shows.
-  const liberataNetwork = useMemo(() => {
-    const n = data?.network;
-    if (!n) return null;
-    const cites = n.nodes.reduce((a, x) => a + (x.citations || 0), 0);
-    const cap = n.nodes.reduce((a, x) => a + (x.capital || 0), 0) || 1;
-    const maxW = Math.max(...n.links.map((l) => l.weight), 1e-9);
-    return {
-      nodes: n.nodes.map((node) => ({ ...node, size: (node.capital ?? 0) * (cites / cap) })),
-      // CitationNetwork draws width ~ sqrt(weight): this maps a citation worth 1 to a bold arrow and a 1/10 one to a hairline.
-      links: n.links.map((l) => ({ ...l, weight: (0.2 + (4 * l.weight) / maxW) ** 2 })),
-    };
-  }, [data]);
-
   // Right panel follows the section.
   useEffect(() => {
     if (cfg.rightTab) setCategory(cfg.rightTab);
   }, [cfg.rightTab]);
 
-  // Clicker steps on the Concept tab jump the builder to that step's state (manual edits do not).
+  // Clicker steps on the Concept tab fill in what the step needs and keep everything the presenter has changed.
   const prevStep = useRef({ sectionId, step });
   useEffect(() => {
     const prev = prevStep.current;
-    if (sectionId === "concept" && prev.sectionId === "concept" && prev.step !== step) setBuilder(presetFor(step));
+    if (sectionId === "concept" && prev.sectionId === "concept" && prev.step !== step) setBuilder((b) => stepInto(b, step));
     prevStep.current = { sectionId, step };
   }, [sectionId, step]);
 
   // Second flight: node -> row of the shares matrix.
   useEffect(() => {
-    if (sectionId === "graphs" && step === 2 && landed.current && !skipAnim) {
+    if (sectionId === "graphs" && step === 1 && landed.current && !skipAnim) {
       setFly({ key: "row", from: landed.current, kind: "row" });
       landed.current = null;
     }
     if (sectionId !== "graphs") landed.current = null;
   }, [sectionId, step, skipAnim]);
 
-  const stopwatch = useStopwatch(sectionId);
-
   const nav = useRef({});
   nav.current = { sectionId, step, count: cfg.steps.length };
+
+  // Back to a clean first run: empty paper, default scenario and panels, Concept step 1.
+  // The presenter's own choices (hidden bar, animations on/off) are kept.
+  const reset = () => {
+    setSettings(BASE);
+    setMixBy("role");
+    setCategory("portfolio");
+    setBuilder(presetFor(0));
+    setFly(null);
+    landed.current = null;
+    setRunKey((k) => k + 1);
+    go("concept", 0);
+  };
+  nav.current.reset = reset;
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.closest?.("input, select, textarea")) return;
@@ -185,6 +183,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
       else if (e.key === "p" && at > 0) go(SECTIONS[at - 1].id, 0);
       else if (e.key === "h") setBarHidden((v) => !v);
       else if (e.key === "k") setSkipAnim((v) => !v);
+      else if (e.key === "R") nav.current.reset();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -223,17 +222,57 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   const heroId = data?.heroId ?? 0;
   heroIdRef.current = heroId;
   const heroNote = `m1 = ${hero.names.join(" / ")} · shares ${hero.shares.map((d) => d).join(":")}`;
-  const warn = stopwatch > 135000 ? "over" : stopwatch > 110000 ? "warn" : "";
 
   return (
-    <div
-      className={`explorer demo${cfg.left ? "" : " side-closed"}${cfg.right ? "" : " metrics-closed"}`}
-      style={{
-        "--side-width": cfg.left ? "292px" : "0px",
-        "--metrics-width": cfg.right ? "320px" : "0px",
-      }}
-    >
-      <Masthead current="explorer" />
+    <div className="shell">
+      <header className="topbar">
+        <img className="topbar-logo" src={wordmark} alt="Liberata" width="110" height="24" />
+        <nav className="flow" aria-label="Demo sections">
+          <ol>
+            {SECTIONS.map((sec, i) => (
+              <li key={sec.id} className={SECTIONS.findIndex((x) => x.id === sectionId) > i ? "past" : undefined}>
+                <button type="button" className={sec.id === sectionId ? "on" : undefined} aria-current={sec.id === sectionId ? "page" : undefined} onClick={() => go(sec.id, 0)}>
+                  <span className="flow-n">{i + 1}</span>
+                  <NavIcon id={sec.id} />
+                  <span className="flow-label">{sec.label}</span>
+                </button>
+                {i < SECTIONS.length - 1 ? <span className="flow-arrow" aria-hidden="true">→</span> : null}
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="topbar-side">
+          <span className="topbar-tag">Algos final demo · synthetic scenario</span>
+          <button type="button" className="topbar-reset" onClick={reset} title="Reset the demo to a clean start (Shift+R)">↺ Reset</button>
+        </div>
+      </header>
+
+      <div className="shell-main">
+        {barHidden ? null : (
+          <header className="banner">
+            <div className="banner-text">
+              <h1>{cfg.label}</h1>
+              <p>{BLURB[sectionId]}</p>
+            </div>
+            <div className="banner-side">
+              <div className="demo-steps" role="group" aria-label="Steps">
+                {cfg.steps.map((label, i) => (
+                  <button key={label} type="button" className={i === step ? "on" : undefined} onClick={() => go(sectionId, i)}>
+                    {i + 1}. {label}
+                  </button>
+                ))}
+              </div>
+              <span className="demo-keys">← → step · N next · H hide · Shift+R reset · K {skipAnim ? "animations off" : "animations on"}</span>
+            </div>
+          </header>
+        )}
+        <div
+          className={`explorer demo${cfg.left ? "" : " side-closed"}${cfg.right ? "" : " metrics-closed"}`}
+          style={{
+            "--side-width": cfg.left ? "292px" : "0px",
+            "--metrics-width": cfg.right ? "320px" : "0px",
+          }}
+        >
       <Sidebar
         settings={settings}
         mixBy={mixBy}
@@ -244,81 +283,17 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
       />
       <div className="splitter splitter-left" aria-hidden="true" />
       <main>
-        <div className="demo-top">
-          <div className="stage-switch" role="tablist" aria-label="Sections">
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={s.id === sectionId}
-                className={s.id === sectionId ? "active" : undefined}
-                onClick={() => go(s.id, 0)}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-          {barHidden ? null : (
-            <div className="demo-bar" aria-label="Presenter controls">
-              <div className="demo-steps" role="group" aria-label="Steps">
-                {cfg.steps.map((label, i) => (
-                  <button key={label} type="button" className={i === step ? "on" : undefined} onClick={() => go(sectionId, i)}>
-                    {i + 1}. {label}
-                  </button>
-                ))}
-              </div>
-              <span className={`demo-clock ${warn}`} title="Segment stopwatch (1:50 target, 2:15 hard stop)">{clock(stopwatch)}</span>
-              <span className="demo-keys">← → step · N next · H hide · K {skipAnim ? "animations off" : "animations on"}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="demo-stage">
+        <div className="demo-stage" key={`stage${runKey}`}>
           {sectionId === "concept" ? <Concept builder={builder} setBuilder={setBuilder} onBuild={onBuild} /> : null}
 
-          {sectionId === "graphs" && step === 0 ? (
-            <div className="graph-step">
-              <p className="graph-cap"><strong>Today.</strong> A citation is a count, every paper gets the same credit: m1 has 2 citations, like any paper with 2.</p>
-              <CitationNetwork network={todayData?.network} topics={corpus?.topics || []} title="Citation network, as counted today" locateRef={locateRef} pinId={heroId} />
-            </div>
-          ) : null}
-          {sectionId === "graphs" && step === 1 ? (
-            <div className="graph-step">
-              <p className="graph-cap"><strong>Liberata.</strong> Each citing paper has one unit to give, split across its references: m1’s two citations are worth 1 and .5, so w = 1.5. A long reference list makes thin arrows; a short one, a bold arrow.</p>
-              <CitationNetwork network={liberataNetwork} topics={corpus?.topics || []} title="Citation network, weighted" locateRef={locateRef} pinId={heroId} />
-            </div>
-          ) : null}
-          {sectionId === "graphs" && step === 2 ? (
-            <SharesMatrix matrix={data?.sharesMatrix} heroId={heroId} mode="shares" rowRef={heroRowRef} />
-          ) : null}
-          {sectionId === "graphs" && step === 3 ? (
-            <SharesMatrix matrix={data?.sharesMatrix} heroId={heroId} mode="capital" rowRef={heroRowRef} />
-          ) : null}
-          {sectionId === "graphs" && step === 4 ? (
-            <div className="demo-pair">
-              <CitationNetwork
-                network={data?.authorNetwork}
-                topics={corpus?.topics || []}
-                title="Author citations"
-                nodeNoun="scholars"
-                linkNoun="citation links"
-                showRetracted={false}
-                compact
-                sameFieldCite
-              />
-              <TwoStepHeatmap twoStep={data?.twoStep} />
-            </div>
+          {sectionId === "graphs" ? (
+            <GraphsStage data={data} step={step} noAnim={skipAnim} locateRef={locateRef} heroRowRef={heroRowRef} />
           ) : null}
 
-          {sectionId === "market" && step === 1 ? (
-            <Productivity
-              stats={data?.fieldStats}
-              correction={settings.correction}
-              onCorrection={(correction) => setSettings((s) => ({ ...s, correction }))}
-            />
+          {sectionId === "market" ? <MarketView data={data} step={step} /> : null}
+          {sectionId === "portfolio" ? (
+            <PortfolioView data={data} step={step} settings={settings} onCorrection={(correction) => setSettings((x) => ({ ...x, correction }))} />
           ) : null}
-          {(sectionId === "market" && step === 0) || sectionId === "portfolio" ? <Figures data={data} mixBy={mixBy} /> : null}
           {sectionId === "outlook" ? <Outlook /> : null}
         </div>
 
@@ -327,7 +302,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
         </footer>
       </main>
       <div className="splitter splitter-right" aria-hidden="true" />
-      <Measures data={data} category={category} onCategory={setCategory} />
+      <Measures key={`measures${runKey}`} data={data} category={category} onCategory={setCategory} inline />
 
       {fly ? (
         <FlyingPaper
@@ -339,6 +314,8 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
           segments={hero.shares}
         />
       ) : null}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  bylineRanks, capitalSplit, payoffGrid, sharesFromDays, weightedCitations,
+  bylineRanks, capitalSplit, GAME, payoffGrid, sharesFromDays, tradeWindow, weightedCitations,
 } from "./shareMath";
 import { TRAY_AUTHORS, TRAY_PAPERS } from "./sections";
 
 const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
 const fmt2 = (v) => (Math.abs(v) < 1e-9 ? "0" : v.toFixed(2).replace(/^0\./, "."));
-const WINDOW = [0.2, 0.375]; // offered shares for which the deal is stable (see shareMath GAME)
 
 /** Pointer-based drag: no library. Calls onDrop(payload, point) when released. */
 function useDragger(onDrop) {
@@ -50,6 +49,8 @@ function Burst({ fire }) {
 
 export default function Concept({ builder, setBuilder, onBuild }) {
   const { contributors, mode, citedBy, reviewer, offered } = builder;
+  const reviewDays = builder.reviewDays ?? GAME.reviewDays;
+  const uplift = builder.uplift ?? GAME.uplift;
   const review = builder.review || "careful";
   const sheetRef = useRef(null);
   const rowRefs = useRef({});
@@ -95,10 +96,8 @@ export default function Concept({ builder, setBuilder, onBuild }) {
   const refs = citedBy.map((id) => TRAY_PAPERS.find((p) => p.id === id)?.refs || 1);
   const w = weightedCitations(refs);
 
-  // With a reviewer on board the authors give up `offered`, so everyone's share still sums to one.
-  const game = payoffGrid(offered);
   const careful = review === "careful";
-  const offering = reviewer && offered > 0.01;
+  const offering = reviewer && offered > 0.001;
   const shareOf = (id) => {
     const s = authorShares.find((x) => x.id === id)?.share || 0;
     return reviewer ? s * (1 - offered) : s;
@@ -109,6 +108,11 @@ export default function Concept({ builder, setBuilder, onBuild }) {
   );
   const capOf = (id) => caps.find((c) => c.id === id)?.capital || 0;
   const totalDays = contributors.reduce((a, c) => a + c.days, 0);
+  // The game is played on this paper: the authors' total work, the reviewer's time, and the citations the paper has so far.
+  // With a reviewer on board the authors give up `offered`, so everyone's share still sums to one.
+  const gameParams = { ...GAME, uplift, authorWorkDays: totalDays || GAME.authorWorkDays, reviewDays, wBefore: w > 0 ? w : GAME.wBefore };
+  const game = payoffGrid(offered, gameParams);
+  const WINDOW = tradeWindow(gameParams);
   const shareSum = contributors.reduce((a, c) => a + shareOf(c.id), 0) + (reviewer ? offered : 0);
   const flipped = mode === "shares";
 
@@ -154,13 +158,13 @@ export default function Concept({ builder, setBuilder, onBuild }) {
     setPoked((n) => n + 1);
     setBuilder((b) => ({ ...b, contributors: b.contributors.map((c) => (c.id === id ? { ...c, days } : c)) }));
   };
-  const nudge = (c, d) => setDays(c.id, Math.min(20, Math.max(0, c.days + d)));
+  const nudge = (c, d) => setDays(c.id, Math.min(90, Math.max(0, c.days + d)));
   const remove = (kind, id) => setBuilder((b) => {
     if (kind === "author") return { ...b, contributors: b.contributors.filter((c) => c.id !== id) };
     if (kind === "paper") return { ...b, citedBy: b.citedBy.filter((p) => p !== id) };
     return { ...b, reviewer: false };
   });
-  const pickCell = (offer, isCareful) => patch({ offered: offer ? (offered > 0.01 ? offered : 0.3) : 0, review: isCareful ? "careful" : "sloppy" });
+  const pickCell = (offer, isCareful) => patch({ offered: offer ? (offered > 0.001 ? offered : 0.05) : 0, review: isCareful ? "careful" : "sloppy" });
 
   const used = new Set(contributors.map((c) => c.id));
   const hasPaper = contributors.length > 0;
@@ -234,14 +238,20 @@ export default function Concept({ builder, setBuilder, onBuild }) {
             <article className="page page-today" aria-label="Today">
               <header className="page-head"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
               <h4 className="paper-title">A Study of Something Useful</h4>
-              <div className="abstract" aria-hidden="true"><i /><i /><i className="short" /></div>
-              {!hasPaper ? <p className="drop-hint">Drag authors from the deck onto the paper.</p> : (
-                <ol className="byline">
+              {!hasPaper ? (
+                <p className="byline byline-empty">Drag authors from the deck onto the paper.</p>
+              ) : (
+                <p className="byline" aria-label="Authors">
                   {contributors.map((c, i) => (
-                    <li key={c.id}><span className="ord">{ORDINAL[ranks[i].rank - 1]}</span><span>{c.name}</span><em>contribution: not recorded</em></li>
+                    <span key={c.id} className="by-name">
+                      {c.name}
+                      {i < contributors.length - 2 ? ", " : i === contributors.length - 2 ? " and " : ""}
+                    </span>
                   ))}
-                </ol>
+                </p>
               )}
+              <div className="abstract" aria-hidden="true"><i /><i /><i className="short" /></div>
+              {hasPaper ? <p className="byline-note">Listed {contributors.map((_, i) => ORDINAL[i]).join(", ")}. The order is all a byline records; contribution sizes are not.</p> : null}
               <dl className="facts">
                 <div><dt>Citations</dt><dd key={citedBy.length}>{citedBy.length}<small> a count</small></dd></div>
                 <div><dt>Reviewer</dt><dd>{reviewer ? <>acknowledged <small>in a footnote</small></> : <small>none yet</small>}</dd></div>
@@ -299,7 +309,7 @@ export default function Concept({ builder, setBuilder, onBuild }) {
 
           <div className="desk">
             <section className="worklog" aria-label="Work log">
-              <h3>Work log <small>days each person spent · Liberata uses them, today ignores them</small></h3>
+              <h3>Work log <small>working days each person spent (a few months of work) · Liberata uses them, today ignores them</small></h3>
               {!hasPaper ? <p className="drop-hint">Nobody on the paper yet.</p> : (
                 <ol className="rows">
                   {contributors.map((c) => (
@@ -307,9 +317,9 @@ export default function Concept({ builder, setBuilder, onBuild }) {
                       <span className="handle" title="Drag to reorder the byline" onPointerDown={(e) => startDrag(e, { kind: "reorder", id: c.id }, c.name)}>⋮⋮</span>
                       <Avatar kind="author" label={TRAY_AUTHORS.findIndex((a) => a.id === c.id) + 1} />
                       <span className="who">{c.name}</span>
-                      <button type="button" className="step" aria-label={`Fewer days for ${c.name}`} onClick={() => nudge(c, -1)}>−</button>
-                      <input type="range" min="0" max="20" step="1" value={c.days} aria-label={`Days spent by ${c.name}`} onChange={(e) => setDays(c.id, Number(e.target.value))} />
-                      <button type="button" className="step" aria-label={`More days for ${c.name}`} onClick={() => nudge(c, 1)}>+</button>
+                      <button type="button" className="step" aria-label={`Fewer days for ${c.name}`} onClick={() => nudge(c, -5)}>−</button>
+                      <input type="range" min="0" max="90" step="1" value={c.days} aria-label={`Days spent by ${c.name}`} onChange={(e) => setDays(c.id, Number(e.target.value))} />
+                      <button type="button" className="step" aria-label={`More days for ${c.name}`} onClick={() => nudge(c, 5)}>+</button>
                       <output>{c.days} d</output>
                       <button type="button" className="x" aria-label={`Remove ${c.name}`} onClick={() => remove("author", c.id)}>×</button>
                     </li>
@@ -319,11 +329,22 @@ export default function Concept({ builder, setBuilder, onBuild }) {
                       <span className="handle" />
                       <Avatar kind="reviewer" label="R" />
                       <span className="who">Reviewer 1</span>
-                      <button type="button" className="step" aria-label="Offer fewer shares" onClick={() => patch({ offered: Math.max(0, Math.round((offered - 0.05) * 100) / 100) })}>−</button>
-                      <input type="range" min="0" max="0.6" step="0.01" value={offered} aria-label="Shares offered to the reviewer" onChange={(e) => patch({ offered: Number(e.target.value) })} />
-                      <button type="button" className="step" aria-label="Offer more shares" onClick={() => patch({ offered: Math.min(0.6, Math.round((offered + 0.05) * 100) / 100) })}>+</button>
-                      <output>{Math.round(offered * 100)}%</output>
+                      <button type="button" className="step" aria-label="Offer fewer shares" onClick={() => patch({ offered: Math.max(0, Math.round((offered - 0.01) * 1000) / 1000) })}>−</button>
+                      <input type="range" min="0" max="0.2" step="0.005" value={offered} aria-label="Shares offered to the reviewer" onChange={(e) => patch({ offered: Number(e.target.value) })} />
+                      <button type="button" className="step" aria-label="Offer more shares" onClick={() => patch({ offered: Math.min(0.2, Math.round((offered + 0.01) * 1000) / 1000) })}>+</button>
+                      <output>{(offered * 100).toFixed(1)}%</output>
                       <button type="button" className="x" aria-label="Remove Reviewer 1" onClick={() => remove("reviewer")}>×</button>
+                    </li>
+                  ) : null}
+                  {reviewer ? (
+                    <li className="row row-reviewer-time">
+                      <span className="handle" />
+                      <span className="who who-sub">review time</span>
+                      <button type="button" className="step" aria-label="Fewer review days" onClick={() => patch({ reviewDays: Math.max(0.5, reviewDays - 0.5) })}>−</button>
+                      <input type="range" min="0.5" max="10" step="0.5" value={reviewDays} aria-label="Days a careful review takes" onChange={(e) => patch({ reviewDays: Number(e.target.value) })} />
+                      <button type="button" className="step" aria-label="More review days" onClick={() => patch({ reviewDays: Math.min(10, reviewDays + 0.5) })}>+</button>
+                      <output>{reviewDays} d</output>
+                      <span className="x-gap" />
                     </li>
                   ) : null}
                 </ol>
@@ -339,7 +360,12 @@ export default function Concept({ builder, setBuilder, onBuild }) {
 
             {reviewer ? (
               <section className="board" aria-label="The trade as a game">
-                <h3>The trade is a game <small>illustrative payoffs · capital, authors | reviewer · click a square</small></h3>
+                <h3>The trade is a game <small>illustrative · capital, authors | reviewer · click a square</small></h3>
+                <label className="uplift">
+                  A careful review raises the paper’s capital by
+                  <input type="range" min="0.05" max="0.3" step="0.05" value={uplift} aria-label="Quality gain from a careful review" onChange={(e) => patch({ uplift: Number(e.target.value) })} />
+                  <b>{Math.round(uplift * 100)}%</b> <small>assumption</small>
+                </label>
                 <div className="grid2">
                   <span />
                   <span className="colhead">Reviewer is careful</span>
@@ -372,9 +398,11 @@ export default function Concept({ builder, setBuilder, onBuild }) {
                 </div>
                 <p className="board-note">
                   <u>Underlined</u> = best reply to the other side. Two outcomes are stable: <b>offer + careful</b> and <b>keep + sloppy</b>.
-                  At <b>{Math.round(game.s * 100)}%</b> offered, the good one holds only between {Math.round(WINDOW[0] * 100)}% and {Math.round(WINDOW[1] * 100)}% (§2.4).
+                  The share is paid only for a careful review. The reviewer needs a share of at least review time ÷ the authors’ time
+                  (<b>{reviewDays} ÷ {gameParams.authorWorkDays} = {(WINDOW[0] * 100).toFixed(1)}%</b>), and the authors give at most <b>{(WINDOW[1] * 100).toFixed(1)}%</b>, because a
+                  careful review is assumed to raise the paper’s capital by {Math.round(uplift * 100)}% (an assumption, not a finding). At <b>{(game.s * 100).toFixed(1)}%</b> the deal {game.equilibria.includes("OC") ? "holds" : "does not hold"}.
                 </p>
-                <p className={`verdict${deal ? " win" : ""}`} aria-live="polite">{deal ? "DEAL: both sides do better" : (offering ? (inWindow ? "Reviewer shrugs: sloppy pays more here" : "Not stable at this share. Try the window.") : "No deal: authors keep all the shares")}</p>
+                <p className={`verdict${deal ? " win" : ""}`} aria-live="polite">{deal ? "DEAL: both sides do better" : (offering ? (inWindow ? "A sloppy review is not paid. Switch to careful." : (offered <= WINDOW[0] ? "Too little: the review costs the reviewer more than the share pays." : "Too much: the authors would rather keep their shares.")) : "No deal: authors keep all the shares")}</p>
               </section>
             ) : null}
           </div>

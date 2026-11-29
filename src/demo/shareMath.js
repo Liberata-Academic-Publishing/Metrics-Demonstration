@@ -36,38 +36,51 @@ export function bylineRanks(contributors) {
 /**
  * Marketplace conditions (paper section 2.4), illustrative inputs.
  *  authors:  E[w'] > (sA / sA') * E[w]   with sA' = sA - offered
- *  reviewer: tP < tA * offered
+ *  reviewer: tP < tA * offered           (review time below the authors' work time times the share offered)
+ * Effort is in days. `uplift` is how much a careful review raises the paper's expected capital. It is an ASSUMPTION:
+ * the evidence we found (final_demo/report.md) measures reporting quality, not capital, and finds the gain small.
  */
 export const TRADE_DEFAULTS = {
-  authorShare: 1,      // s_A before review
-  wBefore: 1.5,        // E[w], the unreviewed paper
-  wAfter: 2.4,         // E[w'], illustrative expectation after a careful review
-  reviewDays: 2,       // t_p
-  authorWorkDays: 10,  // t_a, time to author comparable work alone
+  authorShare: 1,       // s_A before review
+  wBefore: 1.5,         // E[w], the unreviewed paper
+  uplift: 0.1,          // E[w'] = E[w] * (1 + uplift)
+  reviewDays: 2,        // t_p, a careful review
+  authorWorkDays: 100,  // t_a, the authors' total work on the paper (2 to 3 months of work between them)
 };
+
+/** The two conditions as one window: the reviewer needs offered > t_p / t_a, the authors give at most uplift / (1 + uplift). */
+export function tradeWindow(p = TRADE_DEFAULTS) {
+  return [p.reviewDays / p.authorWorkDays, p.uplift / (1 + p.uplift)];
+}
 
 export function tradeLights(offered, params = TRADE_DEFAULTS) {
   const s = Math.min(Math.max(Number(offered) || 0, 0), 0.99);
   const after = params.authorShare - s;
-  const authorsOk = s > 0 && params.wAfter > (params.authorShare / after) * params.wBefore;
+  const wAfter = params.wBefore * (1 + params.uplift);
+  const authorsOk = s > 0 && wAfter > (params.authorShare / after) * params.wBefore;
   const reviewerOk = s > 0 && params.reviewDays < params.authorWorkDays * s;
   return { authorsOk, reviewerOk, deal: authorsOk && reviewerOk };
 }
 
 /**
  * The trade as a 2x2 game (illustrative numbers, not results). Authors choose Offer (give the reviewer share s) or Keep;
- * the reviewer chooses Careful or Sloppy. Payoffs are capital: authors keep (1 - s) of w, the reviewer gets s * w minus effort.
- * A careful review lifts w from `wBefore` to `wAfter`; a sloppy one does not. Costs are chosen so the Offer/Careful cell is
- * stable exactly for s between 0.2 and 0.375, the same window as the two section 2.4 conditions above.
+ * the reviewer chooses Careful or Sloppy. Payoffs are capital.
+ *  - A careful review lifts the paper's capital from wBefore to wAfter; a sloppy one does not.
+ *  - The share is paid only for a review that is accepted, i.e. a careful one. A sloppy review is not paid and costs ~nothing.
+ *  - A careful review costs reviewDays at the authors' own rate on this paper, wAfter / authorWorkDays per day.
+ * So the reviewer prefers careful when s * wAfter > reviewDays * wAfter / authorWorkDays, i.e. s > t_p / t_a, and the authors
+ * prefer to offer when (1 - s) * wAfter > wBefore. These are the two section 2.4 conditions; tradeWindow() gives their range.
  */
-export const GAME = { wBefore: 1.5, wAfter: 2.4, costCareful: 0.2, costSloppy: 0.02, sDefault: 0.3 };
+export const GAME = { ...TRADE_DEFAULTS, sDefault: 0.05 };
 
 export function payoffGrid(offered, g = GAME) {
-  const s = offered > 0.01 ? Math.min(offered, 0.9) : g.sDefault;
+  const s = offered > 0.001 ? Math.min(offered, 0.9) : g.sDefault;
+  const wAfter = g.wBefore * (1 + g.uplift);
+  const costCareful = (g.reviewDays * wAfter) / g.authorWorkDays;
   const cell = (offer, careful) => {
-    const w = offer && careful ? g.wAfter : g.wBefore;
-    const sh = offer ? s : 0;
-    return { authors: (1 - sh) * w, reviewer: sh * w - (careful ? g.costCareful : g.costSloppy) };
+    const paid = offer && careful ? s : 0; // only an accepted (careful) review is paid
+    const w = offer && careful ? wAfter : g.wBefore;
+    return { authors: (1 - paid) * w, reviewer: paid * w - (careful ? costCareful : 0) };
   };
   const c = { OC: cell(true, true), OS: cell(true, false), KC: cell(false, true), KS: cell(false, false) };
   // best responses

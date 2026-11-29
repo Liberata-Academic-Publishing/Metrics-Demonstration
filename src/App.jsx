@@ -63,7 +63,9 @@ export function evaluate(settings) {
     correction: settings.correction,
     ring: settings.scenario === "demo",
   });
-  return computeMetrics(corpus, viewFrom(settings, corpus));
+  const out = computeMetrics(corpus, viewFrom(settings, corpus));
+  out.raw = corpus; // the generated corpus, for views that run their own metrics (the demo's Portfolio)
+  return out;
 }
 
 function Stats({ corpus }) {
