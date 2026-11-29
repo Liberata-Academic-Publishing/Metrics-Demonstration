@@ -266,3 +266,74 @@ test("market distributions: one value per paper behind each average", () => {
   assert.ok(Math.abs(d.relative.reduce((s, x) => s + x.weight * x.value, 0) / wsum - m.relative_performance.value) < 0.02);
   assert.ok(d.reviewer.some((x) => x.value === 0) && d.reviewer.some((x) => x.value > 0.5), "zero-inflated with a tail");
 });
+
+// ---- Compare view (Graphs -> Cluster): the same people seen through what today's systems record
+import { pairStats, reorder } from "./compareStats.js";
+
+function compareView(extra = {}, seed = CORPUS_DEFAULTS.seed) {
+  const s = shareParams(CORPUS_DEFAULTS.creditInequality);
+  const corpus = generateCorpus({
+    numManuscripts: 60, numContributors: 90, citationDensity: 1, retractionScale: 1, seed,
+    sharesDist: s.sharesDist, paretoAlpha: s.paretoAlpha, hero: { shares: [5, 3, 2] }, fields: DEMO_FIELDS, correction: "weighted", ring: true, ...extra,
+  });
+  const m = computeMetrics(corpus, VIEW);
+  const people = m.twoStep.scholars;
+  const stat = (matrix, ids, exclude) => pairStats(reorder(matrix, people), people, ids, exclude);
+  return { m, ring: m.compare.ring, lab: m.compare.lab, two: (ids, ex) => pairStats(m.twoStep.values, people, ids, ex), cite: (ids, ex) => stat(m.compare.cite, ids, ex), coauth: (ids, ex) => stat(m.compare.coauth, ids, ex) };
+}
+
+test("compare: the loud ring is a tight block in citations, co-authorship and the two-step graph", () => {
+  const v = compareView();
+  assert.equal(v.ring.length, 5);
+  assert.equal(v.cite(v.ring).linked, 10);
+  assert.ok(v.cite(v.ring).lift > 10, `cite lift ${v.cite(v.ring).lift}`);
+  assert.ok(v.coauth(v.ring).linked >= 4, "co-authorship links the ring pairs that share a paper");
+  assert.ok(v.coauth(v.ring).lift > 5);
+  assert.equal(v.two(v.ring).linked, 10);
+  assert.ok(v.two(v.ring).lift > 50);
+});
+
+test("compare: an honest lab looks like the ring in today's networks, and is almost empty in the two-step graph", () => {
+  const v = compareView({ lab: true });
+  assert.equal(v.lab.length, 5);
+  assert.equal(new Set([...v.ring, ...v.lab]).size, 10, "ring and lab are different people");
+  const ratio = (f) => f(v.ring, [v.lab]).strength / f(v.lab, [v.ring]).strength;
+  assert.ok(ratio(v.cite) > 0.8 && ratio(v.cite) < 1.25, `citation ring/lab ${ratio(v.cite)}`);
+  assert.ok(ratio(v.coauth) > 0.8 && ratio(v.coauth) < 1.25, `co-authorship ring/lab ${ratio(v.coauth)}`);
+  assert.equal(v.two(v.ring, [v.lab]).linked, 10);
+  assert.ok(v.two(v.lab, [v.ring]).linked <= 3, `lab pairs in two-step ${v.two(v.lab, [v.ring]).linked}`);
+});
+
+test("compare: a quiet ring is invisible to co-authorship and still a block in the two-step graph", () => {
+  const v = compareView({ quiet: true });
+  assert.equal(v.coauth(v.ring).linked, 0);
+  assert.ok(v.two(v.ring).linked >= 5, `two-step linked ${v.two(v.ring).linked}`);
+  assert.ok(v.two(v.ring).lift > 20, `two-step lift ${v.two(v.ring).lift}`);
+});
+
+test("compare: without lab or quiet the corpus is the one the demo always used", () => {
+  const a = compareView();
+  const b = compareView({ lab: false, quiet: false });
+  assert.deepEqual(a.m.twoStep.values, b.m.twoStep.values);
+  assert.deepEqual(a.m.compare.lab, []);
+});
+
+test("compare: each of today's networks is ordered by its own clustering and covers its linked people", () => {
+  const v = compareView({ lab: true });
+  const c = v.m.compare;
+  ["cite", "coauth"].forEach((key) => {
+    const linked = new Set();
+    c[key].forEach((row, i) => row.forEach((x, j) => { if (x > 0) { linked.add(i); linked.add(j); } }));
+    const ids = c.groups[key].scholars.map((s) => s.id);
+    assert.deepEqual([...ids].sort((a, b) => a - b), [...linked].sort((a, b) => a - b), `${key} order covers the linked people`);
+    assert.equal(c.groups[key].sizes.reduce((a, b) => a + b, 0), ids.length);
+  });
+  // The ring and the lab are blocks in the citation network's own order: their members sit in few communities.
+  const where = (ids, key) => {
+    const g = c.groups[key];
+    const bounds = g.sizes.reduce((acc, n) => [...acc, (acc.at(-1) || 0) + n], []);
+    return new Set(ids.map((id) => bounds.findIndex((b) => g.scholars.findIndex((s) => s.id === id) < b)));
+  };
+  assert.ok(where(c.ring, "cite").size <= 2, "ring members share a community in the citation network");
+  assert.ok(where(c.lab, "cite").size <= 2, "lab members share a community in the citation network");
+});

@@ -233,7 +233,7 @@ export default function Concept({ builder, setBuilder, onBuild }) {
         </aside>
 
         <div className="table">
-          <div className="pages" ref={sheetRef}>
+          <div className="pages" ref={sheetRef} data-sheet>
             {/* ───────── page 1: how it works today ───────── */}
             <article className="page page-today" aria-label="Today">
               <header className="page-head"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>

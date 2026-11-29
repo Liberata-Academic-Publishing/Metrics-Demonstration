@@ -9,7 +9,11 @@ const H = 500;
  * created capital together. Dots are grouped by the communities the spectral clustering found, in the same order
  * (and colours) as the blocks of the heatmap. `labels` maps a person id to the example's c-label.
  */
-export default function TwoStepNetwork({ twoStep, labels = {}, showRing = false }) {
+export default function TwoStepNetwork({
+  twoStep, labels = {}, showRing = false, labIds = [], directed = true,
+  title = "The same graph as a network",
+  note = "Dot = contributor, arrow = author → reviewer, thicker = more capital created together. The numbered groups are the blocks of the heatmap, in the same order and colours. Orange outlines are the example’s contributors.",
+}) {
   const [hover, setHover] = useState(null);
   const scholars = twoStep?.scholars || [];
   const values = twoStep?.values || [];
@@ -26,7 +30,7 @@ export default function TwoStepNetwork({ twoStep, labels = {}, showRing = false 
     const pos = new Array(scholars.length);
     const centres = sizes.map((size, c) => {
       const ang = -Math.PI / 2 + (2 * Math.PI * c) / k;
-      return { x: W / 2 + 205 * Math.cos(ang), y: H / 2 + 170 * Math.sin(ang), r: 12 + 12 * Math.sqrt(size), ang };
+      return { x: W / 2 + 205 * Math.cos(ang), y: H / 2 + 150 * Math.sin(ang), r: 12 + 12 * Math.sqrt(size), ang };
     });
     scholars.forEach((_, i) => {
       const c = comm[i];
@@ -40,16 +44,27 @@ export default function TwoStepNetwork({ twoStep, labels = {}, showRing = false 
     let max = 0;
     const edges = [];
     values.forEach((row, i) => row.forEach((v, j) => {
-      if (v > 0 && i !== j) { edges.push({ i, j, v }); if (v > max) max = v; }
+      if (i === j) return;
+      const w = directed ? v : (j > i ? v + values[j][i] : 0);
+      if (w > 0) { edges.push({ i, j, v: w }); if (w > max) max = w; }
     }));
     return { comm, pos, centres, edges, max: max || 1 };
-  }, [scholars, values, sizes]);
+  }, [scholars, values, sizes, directed]);
 
   if (!scholars.length) return null;
   const { comm, pos, centres, edges, max } = layout;
-  const ringIdx = showRing ? (twoStep.ring || []).map((id) => scholars.findIndex((s) => s.id === id)).filter((p) => p >= 0) : [];
-  const hullC = ringIdx.length ? { x: ringIdx.reduce((a, p) => a + pos[p].x, 0) / ringIdx.length, y: ringIdx.reduce((a, p) => a + pos[p].y, 0) / ringIdx.length } : null;
-  const hullR = hullC ? Math.max(...ringIdx.map((p) => Math.hypot(pos[p].x - hullC.x, pos[p].y - hullC.y))) + 14 : 0;
+  const indices = (ids) => ids.map((id) => scholars.findIndex((s) => s.id === id)).filter((p) => p >= 0);
+  const ringIdx = showRing ? indices(twoStep.ring || []) : [];
+  const labIdx = indices(labIds);
+  // A dashed circle round a group, centred on its members.
+  const hull = (list) => {
+    if (!list.length) return null;
+    const c = { x: list.reduce((a, p) => a + pos[p].x, 0) / list.length, y: list.reduce((a, p) => a + pos[p].y, 0) / list.length };
+    const r = Math.max(...list.map((p) => Math.hypot(pos[p].x - c.x, pos[p].y - c.y))) + 14;
+    // Members spread over several communities have no sensible circle: leave them to their outlines.
+    return r > 70 ? null : { ...c, r };
+  };
+  const hulls = [[hull(ringIdx), "#c9a400", "rgba(201,164,0,0.08)"], [hull(labIdx), "#1a9e63", "rgba(26,158,99,0.08)"]];
 
   const path = (e) => {
     const a = pos[e.i];
@@ -67,7 +82,7 @@ export default function TwoStepNetwork({ twoStep, labels = {}, showRing = false 
     <figure className="figure tsn">
       <figcaption>
         <span className="fig-kicker">Two-step capital graph</span>
-        <span className="fig-title">The same graph as a network</span>
+        <span className="fig-title">{title}</span>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Network of authors and reviewers, grouped into communities" onMouseLeave={() => setHover(null)}>
         <defs>
@@ -89,33 +104,36 @@ export default function TwoStepNetwork({ twoStep, labels = {}, showRing = false 
               stroke={same ? COMMUNITY_COLORS[comm[e.i] % COMMUNITY_COLORS.length] : "#8a94b0"}
               strokeWidth={0.8 + 2.6 * Math.sqrt(e.v / max)}
               opacity={lit ? (same ? 0.62 : 0.4) : 0.06}
-              markerEnd="url(#tsn-arrow)"
+              markerEnd={directed ? "url(#tsn-arrow)" : undefined}
             />
           );
         })}
-        {hullC ? <circle cx={hullC.x} cy={hullC.y} r={hullR} fill="rgba(201,164,0,0.08)" stroke="#c9a400" strokeWidth={2} strokeDasharray="5 4" /> : null}
+        {hulls.map(([h, stroke, fill], k) => (h ? <circle key={k} cx={h.x} cy={h.y} r={h.r} fill={fill} stroke={stroke} strokeWidth={2} strokeDasharray="5 4" /> : null))}
         {scholars.map((s, i) => {
           const mark = labels[s.id];
           const inRing = ringIdx.includes(i);
+          const inLab = labIdx.includes(i);
           return (
             <g key={s.id} onMouseEnter={() => setHover(i)}>
-              <circle cx={pos[i].x} cy={pos[i].y} r={mark ? 7 : 5.5} fill={COMMUNITY_COLORS[comm[i] % COMMUNITY_COLORS.length]} stroke={mark ? "#f1833e" : inRing ? "#c9a400" : "#fff"} strokeWidth={mark || inRing ? 3 : 1.5}>
+              <circle cx={pos[i].x} cy={pos[i].y} r={mark ? 7 : 5.5} fill={COMMUNITY_COLORS[comm[i] % COMMUNITY_COLORS.length]} stroke={mark ? "#f1833e" : inRing ? "#c9a400" : inLab ? "#1a9e63" : "#fff"} strokeWidth={mark || inRing || inLab ? 3 : 1.5}>
                 <title>{`${s.label} · community ${comm[i] + 1}`}</title>
               </circle>
               {mark ? <text x={pos[i].x} y={pos[i].y - 12} className="tsn-label">{mark}</text> : null}
             </g>
           );
         })}
-        {centres.map((c, k) => (
-          <g key={`n${k}`}>
-            <circle cx={c.x + (c.r + 24) * Math.cos(c.ang)} cy={c.y + (c.r + 24) * Math.sin(c.ang)} r={10} fill={COMMUNITY_COLORS[k % COMMUNITY_COLORS.length]} />
-            <text x={c.x + (c.r + 24) * Math.cos(c.ang)} y={c.y + (c.r + 24) * Math.sin(c.ang) + 4} className="tsn-num">{k + 1}</text>
-          </g>
-        ))}
+        {centres.map((c, k) => {
+          const bx = Math.min(W - 14, Math.max(14, c.x + (c.r + 24) * Math.cos(c.ang)));
+          const by = Math.min(H - 14, Math.max(14, c.y + (c.r + 24) * Math.sin(c.ang)));
+          return (
+            <g key={`n${k}`}>
+              <circle cx={bx} cy={by} r={10} fill={COMMUNITY_COLORS[k % COMMUNITY_COLORS.length]} />
+              <text x={bx} y={by + 4} className="tsn-num">{k + 1}</text>
+            </g>
+          );
+        })}
       </svg>
-      <p className="twostep-note tsn-note">
-        Dot = contributor, arrow = author → reviewer, thicker = more capital created together. The numbered groups are the blocks of the heatmap, in the same order and colours. Orange outlines are the example’s contributors.
-      </p>
+      <p className="twostep-note tsn-note">{note}</p>
     </figure>
   );
 }

@@ -284,7 +284,10 @@ function generateCorpus(settings) {
   const citations = generated.citations;
   const citeCount = generated.citeCount;
   const heroInfo = applyHero(papers, citations, citeCount, pools, topics, settings.hero, FIELDS);
-  const ring = planRing(papers, citations, citeCount, pools, topics, FIELDS, settings.ring, heroInfo ? [heroInfo.paper, ...heroInfo.citedBy] : []);
+  const heroAvoid = heroInfo ? [heroInfo.paper, ...heroInfo.citedBy] : [];
+  const ring = planRing(papers, citations, citeCount, pools, topics, FIELDS, settings.ring, heroAvoid, 1, [], Boolean(settings.quiet));
+  // Compare view only: an honest lab, five Field A scholars with the same papers and mutual citations as the ring but outside reviewers.
+  const lab = settings.lab && settings.ring ? planRing(papers, citations, citeCount, pools, topics, FIELDS, true, [...heroAvoid, ...(ring ? ring.paperIdx : [])], 0, heroInfo ? heroInfo.people : []) : null;
   const incoming = citeCount.slice();
   weightCitations(citations);
   // rho(field) = papers per scholar per year, measured from this corpus; eq. 7 divides the citing field's weight by it.
@@ -300,6 +303,8 @@ function generateCorpus(settings) {
     return paper.people.length ? shareRow(rng, paper.people, sharesDist, paretoAlpha) : [];
   });
   ringShares(ring, shares);
+  if (ring && settings.quiet) quietRingShares(ring, shares);
+  if (lab) labShares(lab, shares, [...(pools[0] || []), ...(pools[2] || [])], heroInfo ? heroInfo.people : []);
   const middle = plantMiddle(papers, citeCount, pools, topics, shares, heroInfo ? [heroInfo.paper, ...heroInfo.citedBy] : [], settings.ring);
   const fieldStats = FIELDS.map((field, i) => {
     const inField = papers.map((p, j) => j).filter((j) => papers[j].primary === field.name);
@@ -386,7 +391,7 @@ function generateCorpus(settings) {
   papers.forEach((paper) => { delete paper.people; });
 
   return {
-    demo: Boolean(settings.fields), fieldStats, correction, ring, names, middle: middle ? middle.members : [], hero: heroInfo ? { paper: heroInfo.paper, people: heroInfo.people, reviewer: heroInfo.reviewer, citedBy: heroInfo.citedBy } : null,
+    demo: Boolean(settings.fields), fieldStats, correction, ring, lab, names, middle: middle ? middle.members : [], hero: heroInfo ? { paper: heroInfo.paper, people: heroInfo.people, reviewer: heroInfo.reviewer, citedBy: heroInfo.citedBy } : null,
     M, N, papers, topics, shares, incoming, citeCount, nCitations: citations.length, citationMass, citations,
     author, reviewer, replicator, retAuthor, retReviewer, retReplicator,
     settings: {
@@ -404,12 +409,12 @@ function generateCorpus(settings) {
 /**
  * Demo hook: a collusion ring (engineered). Five scholars of the second field (a large pool, so they stand out) author on and review each other's papers,
  * on 8 papers spread over 2014-2021 (a citation can only point to an earlier year), and the papers cite one another.
+ * Also used for the Compare view's honest lab (another field, same papers-and-citations pattern) and, with quiet, for a ring that adds no citations.
  * Returns { members, paperIdx } or null. Call before weightCitations; ringShares() edits the share rows afterwards.
  */
-function planRing(papers, citations, citeCount, pools, topics, fields, enabled, avoid) {
+function planRing(papers, citations, citeCount, pools, topics, fields, enabled, avoid, fieldIndex = 1, exclude = [], quiet = false) {
   if (!enabled) return null;
-  const fieldIndex = 1;
-  const pool = pools[fieldIndex] || [];
+  const pool = (pools[fieldIndex] || []).filter((person) => !exclude.includes(person));
   const members = pool.slice(0, 5);
   if (members.length < 5) return null;
   const skip = new Set(avoid);
@@ -421,35 +426,38 @@ function planRing(papers, citations, citeCount, pools, topics, fields, enabled, 
   });
   const paperIdx = [...perYear.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, list]) => list);
   if (paperIdx.length < 6) return null;
-  // A ring spends its citations on itself: drop the ring papers' other references first.
-  const inRing = new Set(paperIdx);
-  for (let i = citations.length - 1; i >= 0; i--) {
-    if (inRing.has(citations[i].citing) && !inRing.has(citations[i].cited)) {
-      citeCount[citations[i].cited] -= 1;
-      citations.splice(i, 1);
+  // A quiet ring leaves the citations as they were.
+  if (!quiet) {
+    // A ring spends its citations on itself: drop the ring papers' other references first.
+    const inRing = new Set(paperIdx);
+    for (let i = citations.length - 1; i >= 0; i--) {
+      if (inRing.has(citations[i].citing) && !inRing.has(citations[i].cited)) {
+        citeCount[citations[i].cited] -= 1;
+        citations.splice(i, 1);
+      }
     }
+    paperIdx.forEach((citing, k) => {
+      [k - 1, k - 2, k - 3, k - 4].forEach((j) => {
+        if (j < 0) return;
+        const cited = paperIdx[j];
+        if (papers[cited].year >= papers[citing].year) return;
+        if (!citations.some((e) => e.citing === citing && e.cited === cited)) {
+          citations.push({ citing, cited, year: papers[citing].year, weight: 1 });
+          citeCount[cited] += 1;
+        }
+      });
+    });
+    // Outside attention for the last ring papers, which no later ring paper cites.
+    papers.forEach((p, i) => {
+      if (p.primary !== topics[fieldIndex] || skip.has(i) || p.year < 2022) return;
+      paperIdx.slice(-2).forEach((cited) => {
+        if (!citations.some((e) => e.citing === i && e.cited === cited)) {
+          citations.push({ citing: i, cited, year: p.year, weight: 1 });
+          citeCount[cited] += 1;
+        }
+      });
+    });
   }
-  paperIdx.forEach((citing, k) => {
-    [k - 1, k - 2, k - 3, k - 4].forEach((j) => {
-      if (j < 0) return;
-      const cited = paperIdx[j];
-      if (papers[cited].year >= papers[citing].year) return;
-      if (!citations.some((e) => e.citing === citing && e.cited === cited)) {
-        citations.push({ citing, cited, year: papers[citing].year, weight: 1 });
-        citeCount[cited] += 1;
-      }
-    });
-  });
-  // Outside attention for the last ring papers, which no later ring paper cites.
-  papers.forEach((p, i) => {
-    if (p.primary !== topics[fieldIndex] || skip.has(i) || p.year < 2022) return;
-    paperIdx.slice(-2).forEach((cited) => {
-      if (!citations.some((e) => e.citing === i && e.cited === cited)) {
-        citations.push({ citing: i, cited, year: p.year, weight: 1 });
-        citeCount[cited] += 1;
-      }
-    });
-  });
   return { members, paperIdx };
 }
 
@@ -556,6 +564,32 @@ function buildScene(corpus) {
   };
 }
 
+/** Quiet ring: one author per paper, two other ring members review it. Nothing links the five except the reviewing. */
+function quietRingShares(ring, shares) {
+  const n = ring.members.length;
+  ring.paperIdx.forEach((paper, k) => {
+    shares[paper] = [
+      { person: ring.members[k % n], share: 0.6, role: "author" },
+      { person: ring.members[(k + 2) % n], share: 0.25, role: "reviewer" },
+      { person: ring.members[(k + 3) % n], share: 0.15, role: "reviewer" },
+    ];
+  });
+}
+
+/** Honest lab: the same author pairs as the ring, but the reviewers are outsiders rotating through a wider pool. */
+function labShares(lab, shares, pool, avoid) {
+  const outside = pool.filter((person) => !lab.members.includes(person) && !avoid.includes(person)).slice(0, 8);
+  const n = lab.members.length;
+  lab.paperIdx.forEach((paper, k) => {
+    shares[paper] = [
+      { person: lab.members[k % n], share: 0.3, role: "author" },
+      { person: lab.members[(k + 1) % n], share: 0.2, role: "author" },
+      { person: outside[(2 * k) % outside.length], share: 0.3, role: "reviewer" },
+      { person: outside[(2 * k + 1) % outside.length], share: 0.2, role: "reviewer" },
+    ];
+  });
+}
+
 function ringShares(ring, shares) {
   if (!ring) return;
   const n = ring.members.length;
@@ -582,6 +616,32 @@ function twoStepAuthorReviewer(author, reviewer, N, M) {
     as.forEach((i) => rs.forEach((j) => { if (i !== j) T[i][j] += author[i][p] * reviewer[j][p]; }));
   }
   return T;
+}
+
+/**
+ * What today's systems record about the same people (Compare view): who cites whom at author level, and who co-authors.
+ * No reviewers, no capital. cite[i][j] counts papers of i that cite papers of j; coauth[i][j] counts shared papers.
+ * `groups` orders each network by the same spectral clustering the two-step graph uses, on its own data, so a block in
+ * that network looks like a block (a shared order would flatter the two-step graph).
+ */
+function compareNetworks(corpus) {
+  const { N, M } = corpus;
+  const authors = (p) => (corpus.shares[p] || []).filter((row) => row.role === "author").map((row) => row.person);
+  const cite = Array.from({ length: N }, () => new Array(N).fill(0));
+  const coauth = Array.from({ length: N }, () => new Array(N).fill(0));
+  corpus.citations.forEach((edge) => {
+    const to = authors(edge.cited);
+    authors(edge.citing).forEach((i) => to.forEach((j) => { if (i !== j) cite[i][j] += 1; }));
+  });
+  for (let p = 0; p < M; p++) {
+    const list = authors(p);
+    list.forEach((i) => list.forEach((j) => { if (i !== j) coauth[i][j] += 1; }));
+  }
+  const grouped = (matrix) => {
+    const co = spectralOrder(matrix);
+    return { scholars: co.order.map((i) => ({ id: i, label: corpus.names?.[i] || `Scholar ${i + 1}` })), sizes: co.sizes };
+  };
+  return { cite, coauth, groups: { cite: grouped(cite), coauth: grouped(coauth) }, ring: corpus.ring ? corpus.ring.members : [], lab: corpus.lab ? corpus.lab.members : [] };
 }
 
 /** Jacobi eigenvalue iteration for a small symmetric matrix. Returns ascending eigenvalues and matching eigenvectors (columns of V). */
@@ -1546,6 +1606,7 @@ function computeMetrics(corpus, view) {
         ring: corpus.ring ? corpus.ring.members : [],
       };
     })(),
+    compare: compareNetworks(corpus),
     fieldStats: corpus.fieldStats,
     correction: corpus.correction,
     heroId: corpus.hero ? corpus.hero.paper : null,

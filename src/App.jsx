@@ -62,6 +62,8 @@ export function evaluate(settings) {
     fields: settings.scenario === "demo" ? DEMO_FIELDS : undefined,
     correction: settings.correction,
     ring: settings.scenario === "demo",
+    lab: settings.scenario === "demo" && Boolean(settings.lab),
+    quiet: settings.scenario === "demo" && Boolean(settings.quiet),
   });
   const out = computeMetrics(corpus, viewFrom(settings, corpus));
   out.raw = corpus; // the generated corpus, for views that run their own metrics (the demo's Portfolio)

@@ -50,19 +50,9 @@ function layout(scene) {
   return { pos, people, edges };
 }
 
-export default function GraphScene({ scene, stage, noAnim, locateRef, matrixRef }) {
+export default function GraphScene({ scene, stage, noAnim, locateRef, matrixRef, weighted = true }) {
   const heroNode = useRef(null);
   const lay = useMemo(() => (scene ? layout(scene) : null), [scene]);
-  const [weighted, setWeighted] = useState(false);
-
-  // Stage 0 opens as today's counts and re-weights itself in place after a moment.
-  useEffect(() => {
-    if (stage !== 0) { setWeighted(true); return undefined; }
-    setWeighted(false);
-    const t = setTimeout(() => setWeighted(true), noAnim ? 1200 : 2600);
-    return () => clearTimeout(t);
-  }, [stage, noAnim]);
-
   useEffect(() => {
     if (!locateRef) return undefined;
     locateRef.current = () => {
@@ -75,7 +65,7 @@ export default function GraphScene({ scene, stage, noAnim, locateRef, matrixRef 
   }, [locateRef, scene]);
 
   if (!scene || !lay) return null;
-  const view = stage >= 2 ? "capital" : stage === 1 ? "shares" : weighted ? "weights" : "counts";
+  const view = stage >= 2 ? "capital" : stage === 1 ? "shares" : weighted || noAnim ? "weights" : "counts";
   const people = stage >= 1;
   const maxW = Math.max(...scene.links.map((l) => l.weight), 1e-9);
   const wOf = new Map(scene.papers.map((p) => [p.id, p.w]));

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rgb } from "../theme";
 import GraphScene, { NeighbourhoodMatrix } from "./GraphScene";
 import TwoStepHeatmap, { Scree } from "./TwoStepHeatmap";
 import TwoStepNetwork from "./TwoStepNetwork";
+import { pairStats, reorder } from "./compareStats";
 
 const f2 = (v) => (Math.abs(v) < 0.005 ? "" : v.toFixed(2).replace(/^0\./, "."));
 const f3 = (v) => v.toFixed(3).replace(/^0\./, ".");
@@ -77,6 +78,53 @@ function TwoStepResult({ scene, upTo, compact = false }) {
   );
 }
 
+// The same people in the same order, seen through different records. "two" is Liberata; the other two are what exists today.
+const COMPARE = {
+  two: { tab: "Two-step capital", directed: true },
+  cite: {
+    tab: "Citations (today)", directed: true,
+    kicker: "Today: citation network", title: "Who cites whom, clustered the same way",
+    colLabel: "Cited author (columns)", rowLabel: "Citing author (rows)",
+    note: "What today’s systems record: author-level citations. No reviewers and no shares, so a research group and a ring look alike.",
+    netTitle: "Citations as a network", netNote: "Dot = contributor, arrow = cites, thicker = more citations. Groups are this network’s own communities, found the same way.",
+    tip: (a, r, v) => ({ head: `${a} cites ${r}`, body: `${v} citing × cited author pairs` }),
+  },
+  coauth: {
+    tab: "Co-authorship (today)", directed: false,
+    kicker: "Today: co-authorship network", title: "Who writes together, clustered the same way",
+    colLabel: "Co-author (columns)", rowLabel: "Co-author (rows)",
+    note: "What today’s systems record: shared authorship. Reviewers never appear, and a person who only reviews has no link at all.",
+    netTitle: "Co-authorship as a network", netNote: "Dot = contributor, line = wrote a paper together, thicker = more papers. Groups are this network’s own communities, found the same way.",
+    tip: (a, r, v) => ({ head: `${a} & ${r}`, body: `${v} shared paper${v === 1 ? "" : "s"}` }),
+  },
+};
+
+const fx = (v) => (Number.isFinite(v) ? (v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 0 : 1)) : "∞");
+
+/** Switch between the two-step graph and today's networks, and add the engineered extras that make the comparison fair. */
+function CompareBar({ view, setView, variant, onVariant, ring, lab, hint }) {
+  const stat = (s) => `${s.linked}/${s.total} pairs linked · ${s.linked === 0 ? "no link" : s.lift < 0.1 ? "almost no weight" : `${fx(s.lift)}× the average pair`}`;
+  return (
+    <div className="cmp">
+      <div className="cmp-row">
+        <span className="cmp-label">Compare</span>
+        <span className="seg" role="group" aria-label="Network shown">
+          {Object.entries(COMPARE).map(([key, meta]) => (
+            <button key={key} type="button" className={view === key ? "on" : ""} onClick={() => setView(key)}>{meta.tab}</button>
+          ))}
+        </span>
+        <label className="cmp-switch"><input type="checkbox" checked={variant.lab} onChange={(e) => onVariant({ ...variant, lab: e.target.checked })} /> Add an honest lab</label>
+        <label className="cmp-switch"><input type="checkbox" checked={variant.quiet} onChange={(e) => onVariant({ ...variant, quiet: e.target.checked })} /> Quiet ring</label>
+      </div>
+      <p className="cmp-read">
+        <span className="cmp-line"><span className="cmp-key ring">Ring</span> {stat(ring)}</span>
+        {lab ? <span className="cmp-line"><span className="cmp-key lab">Honest lab</span> {stat(lab)}</span> : null}
+      </p>
+      {hint ? <p className="cmp-hint">{hint}</p> : null}
+    </div>
+  );
+}
+
 function Recipe({ scene, active, setActive, replay, playing }) {
   const g = scene.grown;
   const terms = [];
@@ -108,25 +156,52 @@ function Recipe({ scene, active, setActive, replay, playing }) {
 }
 
 /** Graphs, all five steps. The left panel changes meaning; the matrix on the right stays put and re-labels itself. */
-export default function GraphsStage({ data, step, noAnim, locateRef, heroRowRef }) {
+export default function GraphsStage({ data, step, noAnim, subRef, locateRef, heroRowRef, variant = { lab: false, quiet: false }, onVariant = () => {}, variantData = null }) {
   const scene = data?.scene;
   const last = scene ? scene.grown.papers.length - 1 : 0;
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [ring, setRing] = useState(false);
+  const [view, setView] = useState("two");
 
   const play = () => {
     setActive(0);
     setPlaying(true);
   };
+  // Nothing here runs on a timer. Step 0 (counts -> weights) and step 3 (one paper at a time) are sub-steps the
+  // arrow keys walk through: DemoApp asks `subRef.current.next()/prev()` first and only changes step when they return false.
+  const [reweighed, setReweighed] = useState(false);
+  const prevStep = useRef(null);
   useEffect(() => {
-    if (step === 4) { setActive(last); setPlaying(false); return undefined; }
-    if (step !== 3) { setPlaying(false); return undefined; }
-    if (noAnim) { setActive(last); return undefined; }
-    setActive(0);
-    setPlaying(true);
-    return undefined;
+    const from = prevStep.current;
+    prevStep.current = step;
+    setPlaying(false);
+    if (step === 0) setReweighed(noAnim || (from !== null && from > 0));
+    if (step === 3) setActive(noAnim || from === 4 ? last : 0);
+    if (step === 4) setActive(last);
   }, [step, noAnim, last]);
+  const now = useRef({});
+  now.current = { step, active, last, reweighed, noAnim };
+  useEffect(() => {
+    if (!subRef) return undefined;
+    subRef.current = {
+      next: () => {
+        const c = now.current;
+        if (c.noAnim) return false;
+        if (c.step === 0 && !c.reweighed) { setReweighed(true); return true; }
+        if (c.step === 3 && c.active < c.last) { setPlaying(false); setActive(c.active + 1); return true; }
+        return false;
+      },
+      prev: () => {
+        const c = now.current;
+        if (c.noAnim) return false;
+        if (c.step === 0 && c.reweighed) { setReweighed(false); return true; }
+        if (c.step === 3 && c.active > 0) { setPlaying(false); setActive(c.active - 1); return true; }
+        return false;
+      },
+    };
+    return () => { subRef.current = null; };
+  }, [subRef]);
   useEffect(() => {
     if (!playing) return undefined;
     if (active >= last) { setPlaying(false); return undefined; }
@@ -138,11 +213,31 @@ export default function GraphsStage({ data, step, noAnim, locateRef, heroRowRef 
   const [tag, text] = CAPTIONS[step] || CAPTIONS[0];
   const marks = scene.grown.contributors.map((c) => c.person);
   const labels = Object.fromEntries(scene.grown.contributors.map((c) => [c.person, c.label]));
+  // Compare: with the lab or the quiet ring on, the whole comparison runs on that corpus (same people, same seed).
+  const cdata = (variant.lab || variant.quiet) && variantData ? variantData : data;
+  const base = cdata?.twoStep;
+  const meta = COMPARE[view];
+  // Today's networks are clustered the same way as the two-step graph, each on its own data.
+  const shown = base && cdata.compare
+    ? (view === "two" ? base : (() => {
+      const g = cdata.compare.groups[view];
+      return { ...base, scholars: g.scholars, sizes: g.sizes, values: reorder(cdata.compare[view], g.scholars) };
+    })())
+    : base;
+  const labIds = cdata?.compare?.lab || [];
+  const ringStat = shown ? pairStats(shown.values, shown.scholars, base.ring || [], labIds.length ? [labIds] : []) : null;
+  const labStat = shown && labIds.length ? pairStats(shown.values, shown.scholars, labIds, [base.ring || []]) : null;
+  const hint = (() => {
+    if (variant.quiet && view === "coauth") return "The quiet ring never co-authors, so it is invisible here.";
+    if (labStat && view !== "two") return "Ring and lab look alike in this view: it cannot see who reviewed whom.";
+    if (labStat && view === "two") return "Only the ring is a block: the lab’s reviewers are outsiders.";
+    return "";
+  })();
   return (
     <div className={`graph-step${step >= 1 && step <= 3 ? " with-matrix" : ""}${step === 4 ? " with-cluster" : ""}`}>
       <p className="graph-cap"><span className="tag">{tag}</span>{text}</p>
       <div className="graph-body">
-        {step <= 2 ? <GraphScene key="scene" scene={scene} stage={step} noAnim={noAnim} locateRef={locateRef} /> : null}
+        {step <= 2 ? <GraphScene key="scene" scene={scene} stage={step} noAnim={noAnim} locateRef={locateRef} weighted={reweighed} /> : null}
         {step === 3 ? <div key="ts" className="gfade"><TwoStepResult scene={scene} upTo={active} /></div> : null}
         {step === 4 ? (
           <div key="ts" className="gfade tsr-mini">
@@ -154,9 +249,17 @@ export default function GraphsStage({ data, step, noAnim, locateRef, heroRowRef 
             </figure>
           </div>
         ) : null}
-        {step === 4 ? <div key="net" className="gfade"><TwoStepNetwork twoStep={data?.twoStep} labels={labels} showRing={ring} /></div> : null}
+        {step === 4 ? <div key="net" className="gfade"><TwoStepNetwork twoStep={shown} labels={labels} showRing={ring} labIds={labIds} directed={meta.directed} title={meta.netTitle} note={meta.netNote} /></div> : null}
         {step >= 1 && step <= 3 ? <NeighbourhoodMatrix key="matrix" scene={scene} mode={step === 1 ? "shares" : "capital"} heroRowRef={heroRowRef} grown={step === 3} active={step === 3 ? active : -1} /> : null}
-        {step === 4 ? <div key="hm" className="gfade"><TwoStepHeatmap twoStep={data?.twoStep} mark={marks} showRing={ring} onRing={setRing} showScree={false} /></div> : null}
+        {step === 4 ? (
+          <div key="hm" className="gfade cmp-col">
+            {ringStat ? <CompareBar view={view} setView={setView} variant={variant} onVariant={onVariant} ring={ringStat} lab={labStat} hint={hint} /> : null}
+            <TwoStepHeatmap
+              twoStep={shown} mark={marks} labMark={labIds} showRing={ring} onRing={setRing} showScree={false}
+              kicker={meta.kicker} title={meta.title} colLabel={meta.colLabel} rowLabel={meta.rowLabel} note={meta.note} cellTip={meta.tip}
+            />
+          </div>
+        ) : null}
       </div>
       {step === 3 ? <Recipe scene={scene} active={active} setActive={(m) => { setPlaying(false); setActive(m); }} replay={play} playing={playing} /> : null}
     </div>

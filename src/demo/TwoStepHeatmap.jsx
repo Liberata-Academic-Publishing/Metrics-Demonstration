@@ -33,7 +33,13 @@ export function Scree({ values = [], k }) {
  * reviewer j created together on shared papers. Scholars are ordered by community, so a group that keeps
  * reviewing each other shows up as one dense block. A flag to investigate, not a verdict (pair with risk).
  */
-export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp, onRing, showScree = true }) {
+export default function TwoStepHeatmap({
+  twoStep, mark = [], labMark = [], showRing: ringProp, onRing, showScree = true,
+  kicker = "Two-step capital graph", title = "Capital authors and reviewers created together",
+  colLabel = "Reviewers (columns), grouped into communities", rowLabel = "Authors (rows)",
+  note = "A dense block is a group that keeps reviewing each other’s work: a flag to investigate, not a verdict. Read it with risk.",
+  cellTip = (a, r, v) => ({ head: `${a} × ${r}`, body: `author × reviewer capital ${v > 0 ? v.toFixed(3) : "0"}` }),
+}) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const geom = useRef({ cell: 1, x0: 0, y0: 0 });
@@ -89,16 +95,22 @@ export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp,
       });
       ctx.strokeStyle = theme.ink;
       ctx.strokeRect(x0, y0, side, side);
-      if (showRing && twoStep.ring?.length) {
-        const pos = twoStep.ring.map((id) => scholars.findIndex((s) => s.id === id)).filter((p) => p >= 0);
-        if (pos.length) {
-          const lo = Math.min(...pos);
-          const hi = Math.max(...pos);
-          ctx.strokeStyle = "#c9a400";
-          ctx.lineWidth = 3;
-          ctx.strokeRect(x0 + lo * cell - 2, y0 + lo * cell - 2, (hi - lo + 1) * cell + 4, (hi - lo + 1) * cell + 4);
-        }
-      }
+      // A group of people: every cell between two of its members is outlined, and a tick marks each on the top and left edge.
+      const outline = (ids, color) => {
+        const pos = ids.map((id) => scholars.findIndex((s) => s.id === id)).filter((p) => p >= 0);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = Math.max(1.5, Math.min(2.5, cell / 5));
+        pos.forEach((i) => pos.forEach((j) => {
+          if (i !== j) ctx.strokeRect(x0 + j * cell + 0.5, y0 + i * cell + 0.5, Math.max(2, cell - 1), Math.max(2, cell - 1));
+        }));
+        pos.forEach((p) => {
+          ctx.fillRect(x0 + side + 4, y0 + p * cell, 5, Math.max(2.5, cell));
+          ctx.fillRect(x0 + p * cell, y0 + side + 4, Math.max(2.5, cell), 5);
+        });
+      };
+      if (showRing && twoStep.ring?.length) outline(twoStep.ring, "#c9a400");
+      if (labMark.length) outline(labMark, "#1a9e63");
       // Community colour bands outside the axes: the same colours as the network view.
       let from = 0;
       (twoStep.sizes || []).forEach((size, c) => {
@@ -119,18 +131,18 @@ export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp,
       ctx.fillStyle = theme.ink;
       ctx.font = "600 12px Figtree, Helvetica, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("Reviewers (columns), grouped into communities", x0 + side / 2, 18);
+      ctx.fillText(colLabel, x0 + side / 2, 18);
       ctx.save();
       ctx.translate(18, y0 + side / 2);
       ctx.rotate(-Math.PI / 2);
-      ctx.fillText("Authors (rows)", 0, 0);
+      ctx.fillText(rowLabel, 0, 0);
       ctx.restore();
     };
     paint();
     const observer = new ResizeObserver(paint);
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, [twoStep, n, values, scholars, showRing, colors, mark]);
+  }, [twoStep, n, values, scholars, showRing, colors, mark, labMark, colLabel, rowLabel]);
 
   const onMove = (event) => {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -138,15 +150,15 @@ export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp,
     const j = Math.floor((event.clientX - rect.left - x0) / cell);
     const i = Math.floor((event.clientY - rect.top - y0) / cell);
     if (i < 0 || j < 0 || i >= n || j >= n) { setTip(null); return; }
-    setTip({ x: event.clientX - rect.left + 12, y: event.clientY - rect.top + 12, a: scholars[i].label, r: scholars[j].label, v: values[i][j] });
+    setTip({ x: event.clientX - rect.left + 12, y: event.clientY - rect.top + 12, ...cellTip(scholars[i].label, scholars[j].label, values[i][j]) });
   };
 
   if (!n) return null;
   return (
     <figure className="figure twostep">
       <figcaption>
-        <span className="fig-kicker">Two-step capital graph</span>
-        <span className="fig-title">Capital authors and reviewers created together</span>
+        <span className="fig-kicker">{kicker}</span>
+        <span className="fig-title">{title}</span>
         <button type="button" className={`ring-btn${showRing ? " on" : ""}`} onClick={() => setShowRing((v) => !v)}>
           {showRing ? "Hide" : "Mark"} the planted ring
         </button>
@@ -155,8 +167,8 @@ export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp,
         <canvas ref={canvasRef} role="img" aria-label="Author by reviewer capital, clustered" onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
         {tip ? (
           <div className="network-tip" style={{ left: tip.x, top: tip.y }}>
-            <strong>{tip.a} × {tip.r}</strong>
-            author × reviewer capital {tip.v > 0 ? tip.v.toFixed(3) : "0"}
+            <strong>{tip.head}</strong>
+            {tip.body}
           </div>
         ) : null}
       </div>
@@ -166,7 +178,7 @@ export default function TwoStepHeatmap({ twoStep, mark = [], showRing: ringProp,
           <p className="twostep-note">Spectral clustering: the eigenvalues near zero count the groups that barely mix, and the jump after them fixes k.</p>
         </div>
       ) : null}
-      <p className="twostep-note">A dense block is a group that keeps reviewing each other’s work: a flag to investigate, not a verdict. Read it with risk.</p>
+      <p className="twostep-note">{note}</p>
     </figure>
   );
 }

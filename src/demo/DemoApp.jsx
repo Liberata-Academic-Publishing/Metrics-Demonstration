@@ -117,8 +117,11 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
     () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   );
   const [fly, setFly] = useState(null);
+  // Graphs -> Cluster, Compare: engineered extras for the comparison (an honest lab, a quiet ring).
+  const [variant, setVariant] = useState({ lab: false, quiet: false });
   const [runKey, setRunKey] = useState(0);
   const landed = useRef(null);
+  const sub = useRef(null);
   const locateRef = useRef(null);
   const heroRowRef = useRef(null);
   const heroIdRef = useRef(0);
@@ -133,6 +136,12 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
 
   const evalKey = JSON.stringify({ settings, hero });
   const [data, setData] = useState(() => evaluate({ ...BASE, hero }));
+  const variantOn = variant.lab || variant.quiet;
+  const variantData = useMemo(
+    () => (variantOn && sectionId === "graphs" && step === 4 ? evaluate({ ...settings, hero, lab: variant.lab, quiet: variant.quiet }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [evalKey, variant.lab, variant.quiet, sectionId, step],
+  );
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return undefined; }
@@ -172,7 +181,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   }, [sectionId, step, skipAnim]);
 
   const nav = useRef({});
-  nav.current = { sectionId, step, count: cfg.steps.length };
+  nav.current = { sectionId, step, count: cfg.steps.length, flying: Boolean(fly) };
 
   // Back to a clean first run: empty paper, default scenario and panels, Concept step 1.
   // The presenter's own choices (hidden bar, animations on/off) are kept.
@@ -182,23 +191,30 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
     setCategory("portfolio");
     setBuilder(presetFor(0));
     setFly(null);
+    setVariant({ lab: false, quiet: false });
     landed.current = null;
     setRunKey((k) => k + 1);
     go("concept", 0);
   };
   nav.current.reset = reset;
+  nav.current.sub = sub;
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.closest?.("input, select, textarea")) return;
-      const { sectionId: id, step: st, count } = nav.current;
+      const { sectionId: id, step: st, count, flying } = nav.current;
       const at = SECTIONS.findIndex((s) => s.id === id);
+      // Leaving Concept forward is the paper's flight into the graphs, the same as the Build button.
+      const nextSection = () => (id === "concept" ? nav.current.build() : go(SECTIONS[at + 1].id, 0));
       if (e.key === "ArrowRight" || e.key === "PageDown") {
+        if (flying) return; // let a flight land before the next step
+        if (id === "graphs" && nav.current.sub.current?.next()) return; // counts -> weights, one paper at a time
         if (st + 1 < count) go(id, st + 1);
-        else if (at + 1 < SECTIONS.length) go(SECTIONS[at + 1].id, 0);
+        else if (at + 1 < SECTIONS.length) nextSection();
       } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        if (id === "graphs" && nav.current.sub.current?.prev()) return;
         if (st > 0) go(id, st - 1);
         else if (at > 0) go(SECTIONS[at - 1].id, SECTIONS[at - 1].steps.length - 1);
-      } else if (e.key === "n" && at + 1 < SECTIONS.length) go(SECTIONS[at + 1].id, 0);
+      } else if (e.key === "n" && at + 1 < SECTIONS.length) { if (!flying) nextSection(); }
       else if (e.key === "p" && at > 0) go(SECTIONS[at - 1].id, 0);
       else if (e.key === "h") setBarHidden((v) => !v);
       else if (e.key === "k") setSkipAnim((v) => !v);
@@ -218,6 +234,12 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
     }
     go("graphs", 0);
   };
+  nav.current.build = () => onBuild(document.querySelector("[data-sheet]")?.getBoundingClientRect());
+
+  // A flight belongs to the Concept -> Graphs hand-off; leaving that pair of sections ends it.
+  useEffect(() => {
+    if (sectionId !== "graphs") setFly(null);
+  }, [sectionId]);
 
   const getToNode = () => {
     const spot = locateRef.current?.(heroIdRef.current);
@@ -306,7 +328,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
           {sectionId === "concept" ? <Concept builder={builder} setBuilder={setBuilder} onBuild={onBuild} /> : null}
 
           {sectionId === "graphs" ? (
-            <GraphsStage data={data} step={step} noAnim={skipAnim} locateRef={locateRef} heroRowRef={heroRowRef} />
+            <GraphsStage key={`graphs${runKey}`} data={data} step={step} noAnim={skipAnim} subRef={sub} locateRef={locateRef} heroRowRef={heroRowRef} variant={variant} onVariant={setVariant} variantData={variantData} />
           ) : null}
 
           {sectionId === "market" ? <MarketView data={data} step={step} /> : null}

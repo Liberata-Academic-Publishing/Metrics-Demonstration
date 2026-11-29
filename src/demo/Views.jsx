@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { portfolioStats } from "./stats";
 import Productivity from "./Productivity";
 
@@ -124,6 +124,33 @@ function DistCard({ kicker, title, values, mean, meanLabel, what, fields, digits
   );
 }
 
+
+/**
+ * All steps of a section live on one scrollable page. A step does not swap the page, it scrolls to its block, so the
+ * audience always sees content above and below. The scroll container is the page itself (arrows, wheel and drag all work).
+ */
+function Pages({ step, names, children }) {
+  const box = useRef(null);
+  const first = useRef(true);
+  useEffect(() => {
+    const el = box.current?.querySelector(`[data-vstep="${step}"]`);
+    if (!el) return;
+    const quiet = first.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    first.current = false;
+    box.current.scrollTo({ top: Math.max(0, el.offsetTop - 4), behavior: quiet ? "auto" : "smooth" });
+  }, [step]);
+  return (
+    <div className="vpages" ref={box}>
+      {children.map((child, i) => (
+        <section key={i} className={`vpage${i === step ? " on" : ""}`} data-vstep={i}>
+          <h3 className="vpage-tag"><span>{i + 1}</span>{names[i]}</h3>
+          {child}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /* ───────────── Market (Eva) ───────────── */
 export function MarketView({ data, step }) {
   const m = data?.market;
@@ -139,8 +166,10 @@ export function MarketView({ data, step }) {
   const roles = data.portfolio.charts.mix_role.values;
   const rolesSum = roles.reduce((a, b) => a + b, 0) || 1;
   const notAuthors = (roles[1] + roles[2]) / rolesSum;
-  if (step === 0) {
-    return (
+  return (
+    <Pages step={step} names={["Prices", "Roles"]}>
+      {[
+      (
       <div className="vgrid">
         <Card kicker="Price" title="What is a review or a replication worth?" note="fair market price, per paper">
           <PairBars labels={fmp.labels} a={fmp.reviewer} b={fmp.replicator} aName="Peer review" bName="Replication" />
@@ -160,10 +189,9 @@ export function MarketView({ data, step }) {
         <DistCard kicker="Performance" title="How a paper performs against its field" values={dist.relative} fields={fields} mean={m.relative_performance.value} meanLabel="capital-weighted average"
           what="Each paper’s return divided by its field’s return. Above 1 beats the field." />
       </div>
-    );
-  }
-  return (
-    <div className="vgrid">
+      ),
+      (
+      <div className="vgrid">
       <Card kicker="Roles" title="Who is rewarded for what?" note="share of all capital">
         <RoleBar author={roles[0]} reviewer={roles[1]} replicator={roles[2]} />
         <ul className="vlegend big"><li><i className="sw role-author" />Authors</li><li><i className="sw role-reviewer" />Peer reviewers</li><li><i className="sw role-replicator" />Replicators</li></ul>
@@ -182,6 +210,9 @@ export function MarketView({ data, step }) {
         <p className="vnote">Capital is created when a paper cites; a field that publishes more mints more. That is the fairness question the Portfolio tab takes up.</p>
       </Card>
     </div>
+      ),
+      ]}
+    </Pages>
   );
 }
 
@@ -278,8 +309,10 @@ export function PortfolioView({ data, step, settings, onCorrection }) {
   const stats = useMemo(() => (data?.raw ? portfolioStats(data.raw) : null), [data?.raw]);
   if (!stats) return null;
   const { fields, scholars } = stats;
-  if (step === 0) {
-    return (
+  return (
+    <Pages step={step} names={["Fairness", "Diversity", "Risk"]}>
+      {[
+      (
       <div className="vgrid">
         <Card kicker="Fairness" title="Is capital spread evenly?" note="Lorenz curve by field">
           <Lorenz fields={fields} />
@@ -292,10 +325,8 @@ export function PortfolioView({ data, step, settings, onCorrection }) {
         </Card>
         <div className="wide"><Productivity stats={data?.fieldStats} correction={settings.correction} onCorrection={onCorrection} /></div>
       </div>
-    );
-  }
-  if (step === 1) {
-    return (
+      ),
+      (
       <div className="vgrid">
         <Card kicker="Diversity" title="Who is rewarded for what, by field?" note="role mix of each field's capital">
           <div className="rolebars">{fields.map((f) => <RoleBar key={f.name} label={f.name} author={f.author} reviewer={f.reviewer} replicator={f.replicator} />)}</div>
@@ -307,9 +338,8 @@ export function PortfolioView({ data, step, settings, onCorrection }) {
           <p className="vnote">Each dot is a scholar; the bar is the field’s median. A low value means most of a scholar’s capital sits on a single paper.</p>
         </Card>
       </div>
-    );
-  }
-  return (
+      ),
+      (
     <div className="vgrid">
       <Card kicker="Risk" title="Who carries risk for their return?" note="per scholar; size is capital, colour is field" wide>
         <Scatter scholars={scholars} />
@@ -321,5 +351,8 @@ export function PortfolioView({ data, step, settings, onCorrection }) {
         <Kpi label="Replicators lose" value={pct(stats.loss.replicator)} text="of theirs" />
       </div>
     </div>
+      ),
+      ]}
+    </Pages>
   );
 }
