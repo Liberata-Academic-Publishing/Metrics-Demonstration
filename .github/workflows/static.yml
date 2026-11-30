@@ -2,9 +2,11 @@
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
+  # Promotion flow: dev/final-algos -> staging/final-algos -> main. A push to any of the three republishes the whole
+  # site: main at <site>/, staging at <site>/staging/, dev at <site>/dev/. This same file lives on all three branches.
+  # Pushes from the non-main branches deploy only if the github-pages environment allows them (Settings > Environments).
   push:
-    branches: ["main"]
+    branches: ["main", "staging/final-algos", "dev/final-algos"]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
