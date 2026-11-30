@@ -68,6 +68,31 @@ jobs:
           mkdir -p ../dist/staging
           cp -r dist/. ../dist/staging/
 
+      # Optional dev copy, served at <site>/dev/. Same pattern as staging: built only when the
+      # dev branch exists, so a missing branch never blocks the main deploy.
+      - name: Look for the dev branch
+        id: dev
+        run: |
+          if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout dev branch
+        if: steps.dev.outputs.found == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: dev-src
+      - name: Build dev
+        if: steps.dev.outputs.found == 'true'
+        working-directory: dev-src
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../dist/dev
+          cp -r dist/. ../dist/dev/
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
