@@ -68,12 +68,12 @@ jobs:
           mkdir -p ../dist/staging
           cp -r dist/. ../dist/staging/
 
-      # Optional dev copy, served at <site>/dev/. Same pattern as staging: built only when the
-      # dev branch exists, so a missing branch never blocks the main deploy.
-      - name: Look for the dev branch
+      # Optional dev copy, served at <site>/dev/. Promotion flow: dev/final-algos -> staging/final-algos -> main.
+      # Same pattern as staging: built only when the branch exists, so a missing branch never blocks the main deploy.
+      - name: Look for the dev branch (dev/final-algos)
         id: dev
         run: |
-          if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+          if git ls-remote --exit-code --heads origin dev/final-algos >/dev/null 2>&1; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
@@ -82,7 +82,7 @@ jobs:
         if: steps.dev.outputs.found == 'true'
         uses: actions/checkout@v4
         with:
-          ref: dev
+          ref: dev/final-algos
           path: dev-src
       - name: Build dev
         if: steps.dev.outputs.found == 'true'
