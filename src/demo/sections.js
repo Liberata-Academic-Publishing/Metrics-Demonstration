@@ -1,7 +1,7 @@
 // One place that says which side panels pop out in which section (plan: Concept/Graphs/Outlook collapsed,
 // Market pops the metrics panel, Portfolio pops both). Change the booleans here to retune the show.
 export const SECTIONS = [
-  { id: "concept", label: "Concept", presenter: "Max", left: false, right: false, steps: ["Drag", "Byline", "Shares", "Cite", "Trade"] },
+  { id: "concept", label: "Concept", presenter: "Max", left: false, right: false, steps: ["Byline", "Citations", "Shares", "Credit", "Weighting", "Review"] },
   { id: "graphs", label: "Graphs", presenter: "Hanlin", left: false, right: false, steps: ["Today", "Shares", "Capital", "Two-step", "Cluster"] },
   { id: "market", label: "Market", presenter: "Eva", left: false, right: true, rightTab: "market", steps: ["Prices", "Roles"] },
   { id: "portfolio", label: "Portfolio", presenter: "Mandy", left: true, right: true, rightTab: "portfolio", steps: ["Fairness", "Diversity", "Risk"] },
@@ -10,48 +10,46 @@ export const SECTIONS = [
 
 export const sectionById = (id) => SECTIONS.find((s) => s.id === id) || SECTIONS[0];
 
-/** The deck. The first three authors and the first two papers are Max's scripted path; the rest are for playing. */
-export const TRAY_AUTHORS = [
+/** The paper on the Concept page: three authors and the days each worked (Author 1 did the most, so goes first). */
+export const AUTHORS = [
   { id: "a1", name: "Author 1", days: 50 },
   { id: "a2", name: "Author 2", days: 30 },
   { id: "a3", name: "Author 3", days: 20 },
-  { id: "a4", name: "Author 4", days: 40 },
-  { id: "a5", name: "Author 5", days: 10 },
 ];
-export const TRAY_PAPERS = [
-  { id: "p1", name: "Paper X", refs: 1 },
-  { id: "p2", name: "Paper Y", refs: 2 },
-  { id: "p3", name: "Paper Z", refs: 4 },
-  { id: "p4", name: "Paper W", refs: 10 },
+
+/** Citing papers for the Credit and Weighting steps. Paper X cites only our paper; the others show the credit shrinking as the reference list grows. */
+export const CITING_EXAMPLES = [
+  { name: "Paper X", refs: 1 },
+  { name: "Paper Y", refs: 2 },
+  { name: "Paper Z", refs: 4 },
 ];
-const SCRIPTED_AUTHORS = ["a1", "a2", "a3"];
-const SCRIPTED_PAPERS = ["p1", "p2"];
+
+/** The share of the paper the authors offer the peer reviewer on the Review step. */
+export const REVIEW_OFFER = 0.05;
 
 /**
- * Moving to a Concept step (clicker or deep link) fills in what that step needs but never throws work away:
- * authors, times, citing papers, the reviewer and the offer the presenter set by hand all stay. Only the view
- * (byline vs shares) follows the step.
+ * The paper at each Concept step. DemoApp keeps this as the paper that becomes m1 in the Graphs.
+ *  0 Byline: three authors in order · 1 Citations: the presenter drags Paper X in · 2 Shares · 3 Credit
+ *  4 Weighting: what one citation is worth · 5 Review: a reviewer at 5%.
  */
-export function stepInto(b, step) {
-  const want = presetFor(step);
+export function presetFor(step) {
   return {
-    ...b,
-    contributors: step >= 1 && b.contributors.length === 0 ? want.contributors : b.contributors,
+    contributors: AUTHORS.map((a) => ({ ...a })),
     mode: step >= 2 ? "shares" : "byline",
-    citedBy: step >= 3 && b.citedBy.length === 0 ? want.citedBy : b.citedBy,
-    reviewer: step >= 4 ? true : b.reviewer,
+    citedBy: step >= 2 ? ["Paper X"] : [],
+    reviewer: step >= 5,
+    offered: REVIEW_OFFER,
   };
 }
 
-/** Builder presets, one per Concept step (clicker or deep link jumps straight to a state). */
-export function presetFor(step) {
-  return {
-    contributors: step >= 1 ? TRAY_AUTHORS.filter((a) => SCRIPTED_AUTHORS.includes(a.id)).map((a) => ({ ...a })) : [],
-    mode: step >= 2 ? "shares" : "byline",
-    citedBy: step >= 3 ? SCRIPTED_PAPERS.slice() : [],
-    reviewer: step >= 4,
-    offered: 0.05,
-    reviewDays: 2,
-    review: "careful",
-  };
+/**
+ * Moving to a Concept step. The citing papers are the presenter's to drag in (Paper X on Citations; Paper Y and Z from
+ * the Weighting card), so papers already dropped stay. From Shares on, Paper X is in if nobody dragged
+ * any; back on Byline the paper is uncited again.
+ */
+export function stepInto(b, step) {
+  const want = presetFor(step);
+  if (step === 0) return want;
+  if (step === 1) return { ...want, citedBy: b.citedBy };
+  return { ...want, citedBy: b.citedBy.length ? b.citedBy : want.citedBy };
 }

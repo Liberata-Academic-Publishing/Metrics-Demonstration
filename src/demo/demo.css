@@ -322,3 +322,78 @@
 
 .nmatrix td.nm-cell.blk-end { margin-right: 4px; }
 .nmatrix .blk { padding: 4px 6px; }
+
+/* ───────────── Concept: one idea per step, driven by the clicker ─────────────
+   Sized in em off one base that grows with the screen, so the page reads on a projector or a laptop alike. 1em here is what 15px was at the original size. */
+.cs { display: flex; flex-direction: column; gap: 0.8em; min-height: 100%; font-size: clamp(15px, min(2.5vh, 1.55vw), 32px); }
+.cs .pages { gap: 0.9em; }
+/* From Weighting on, a card sits under the pages: stretch the pages so the page reaches the bottom of the stage. */
+.cs.cs-fill .pages { flex: 1; }
+.cs .page { display: flex; flex-direction: column; min-height: 0; padding: 0.85em 1.1em; }
+.cs .page-head { margin-bottom: 0.5em; }
+.cs .tag { font-size: 0.73em; padding: 0.15em 0.65em; }
+.cs .journal { font-size: 0.75em; }
+.cs.concept .page .paper-title { margin: 0 0 0.3em; font-size: 1.25em; }
+.cs .byline { margin: 0 0 0.4em; font-size: 1.07em; }
+.cs-list { list-style: none; margin: 0.25em 0 0; padding: 0; display: grid; gap: 0.6em; }
+.cs-item { display: grid; align-items: center; gap: 0.65em; }
+.cs-today .cs-item { grid-template-columns: 2.6em 4.6em minmax(2em, 1fr) 4.4em 5.8em; }
+.cs-lib .cs-item { grid-template-columns: 0.8em 5.6em 4.4em auto; }
+.cs-colhead { margin-top: 0.55em; font-size: 0.7em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.cs-today .cs-colhead { grid-template-columns: 3.7em 6.6em minmax(2.9em, 1fr) 6.3em 8.3em; gap: 0.93em; }
+.cs-lib .cs-colhead { grid-template-columns: 1.15em 8em 6.3em auto; gap: 0.93em; }
+.cs-pos { font-size: 0.8em; font-weight: 700; color: var(--muted); text-align: center; padding: 0.15em 0; border: 1px solid var(--rule); border-radius: 999px; }
+.cs-name { font-weight: 600; }
+.cs-days { height: 0.55em; background: var(--rule); border-radius: 0.3em; overflow: hidden; }
+.cs-days i { display: block; height: 100%; background: #a8a29e; border-radius: 0.3em; }
+.cs-num { font-size: 0.87em; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.cs-cite { font-size: 0.8em; font-weight: 700; text-align: center; padding: 0.25em 0.6em; border-radius: 999px; background: #f1f0ee; color: #57534e; animation: cs-in 260ms ease both; }
+.cs-cite.is-off { visibility: hidden; }
+.cs-dot { width: 0.8em; height: 0.8em; border-radius: 50%; }
+.cs-dot-lg { width: 1.45em; height: 1.45em; }
+.cs-share { font-size: 1.33em; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; animation: pop 320ms ease; }
+.cs-credit { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; animation: pop 320ms ease; }
+/* One hue per holder, checked with the dataviz palette validator: every pair of touching slices passes (incl. the wrap). */
+.cs-s0 { background: #f47230; fill: #f47230; }
+.cs-s1 { background: #257de0; fill: #257de0; }
+.cs-s2 { background: #00b894; fill: #00b894; }
+.cs-sr { background: #6a4ce2; fill: #6a4ce2; }
+.cs-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12em); align-items: center; gap: 1em; }
+.cs-pie { display: block; width: 100%; height: auto; animation: cs-in 260ms ease both; }
+.cs-pie path { stroke: var(--sheet); stroke-width: 2; stroke-linejoin: round; }
+.cs-note { margin: 0.9em 0 0; font-size: 0.87em; line-height: 1.4; color: var(--muted); }
+.cs-note b { color: var(--ink); }
+.cs-footnote { font-size: 1.1em; color: var(--ink); }
+.cs-locked { flex: 1; display: grid; place-items: center; min-height: 8em; margin: 0.6em 0 0.2em; border: 2px dashed var(--rule); border-radius: 0.7em; color: var(--muted); font-weight: 600; }
+.cs-card { padding: 0.9em 1.2em; background: var(--surface, var(--sheet)); border: 1px solid var(--rule); border-radius: 1em; animation: cs-in 260ms ease both; }
+.cs-card h3 { margin: 0 0 0.3em; font-size: 0.87em; letter-spacing: 0.06em; text-transform: uppercase; }
+.cs-card p { margin: 0 0 0.8em; font-size: 0.93em; color: var(--muted); }
+.cs-card p:last-child { margin: 0.8em 0 0; }
+.cs-examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; }
+.cs-example { display: flex; align-items: center; gap: 0.8em; padding: 0.65em 0.95em; background: var(--sheet); border: 1px solid var(--rule); border-radius: 0.8em; }
+.cs-example b { display: block; font-size: 0.93em; }
+.cs-example small { font-size: 0.8em; color: var(--muted); }
+.cs-example.is-free { font: inherit; color: inherit; text-align: left; border: 1px dashed var(--brand); cursor: grab; touch-action: none; user-select: none; transition: box-shadow 120ms ease, transform 120ms ease; }
+.cs-example.is-free:hover { border-style: solid; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(13, 27, 84, 0.1); }
+.cs-example.is-cited small { color: var(--good); font-weight: 700; }
+.cs-refs { display: grid; grid-template-columns: repeat(2, 0.65em); gap: 0.27em; flex: none; }
+.cs-refs i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--rule); }
+.cs-refs i.is-us { background: var(--brand); }
+.cs-gives { margin-left: auto; font-size: 1.45em; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cs-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8em; margin-top: 0.5em; }
+.cs-offer-text { font-size: 1.07em; }
+.cs-accepted { padding: 0.25em 0.8em; border-radius: 999px; background: var(--role-reviewer-tint); color: var(--good); font-weight: 800; }
+.cs-tray { display: flex; align-items: center; flex-wrap: wrap; gap: 0.9em; }
+.cs-tray .refdots { grid-template-columns: repeat(2, 0.45em); gap: 0.2em; width: auto; }
+.cs-tray .refdots i { width: 0.45em; height: 0.45em; }
+.cs-tray .card { padding: 0.45em 0.8em; gap: 0.6em; cursor: grab; }
+.cs-tray .card-text b { font-size: 0.95em; }
+.cs-tray .card-text small { font-size: 0.72em; }
+.cs-hint { font-size: 0.93em; color: var(--muted); }
+.cs .pages.is-dropping .page { outline: 2px dashed var(--brand); outline-offset: 3px; }
+/* The button always sits at the bottom of the screen, small, out of the way of the content. */
+.cs .sheet-actions { margin-top: auto; }
+.cs .sheet-actions .build { font-size: 0.75em; padding: 0.45em 1.15em; }
+.cs-appear { animation: cs-in 260ms ease both; }
+@keyframes cs-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cs-card, .cs-appear, .cs-cite, .cs-share, .cs-credit, .cs-pie { animation: none; } }

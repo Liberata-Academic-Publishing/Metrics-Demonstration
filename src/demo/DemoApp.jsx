@@ -163,13 +163,11 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
     if (cfg.rightTab) setCategory(cfg.rightTab);
   }, [cfg.rightTab]);
 
-  // Clicker steps on the Concept tab fill in what the step needs and keep everything the presenter has changed.
-  const prevStep = useRef({ sectionId, step });
+  // The Concept page follows its step (and the citation the presenter drags in); keep the paper that becomes m1 in step.
   useEffect(() => {
-    const prev = prevStep.current;
-    if (sectionId === "concept" && prev.sectionId === "concept" && prev.step !== step) setBuilder((b) => stepInto(b, step));
-    prevStep.current = { sectionId, step };
+    if (sectionId === "concept") setBuilder((b) => stepInto(b, step));
   }, [sectionId, step]);
+  const cite = (name) => setBuilder((b) => (b.citedBy.includes(name) ? b : { ...b, citedBy: [...b.citedBy, name] }));
 
   // Second flight: node -> row of the shares matrix.
   useEffect(() => {
@@ -183,7 +181,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   const nav = useRef({});
   nav.current = { sectionId, step, count: cfg.steps.length, flying: Boolean(fly) };
 
-  // Back to a clean first run: empty paper, default scenario and panels, Concept step 1.
+  // Back to a clean first run: default scenario and panels, Concept step 1.
   // The presenter's own choices (hidden bar, animations on/off) are kept.
   const reset = () => {
     setSettings(BASE);
@@ -325,7 +323,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
       <div className="splitter splitter-left" aria-hidden="true" />
       <main>
         <div className="demo-stage" key={`stage${runKey}`}>
-          {sectionId === "concept" ? <Concept builder={builder} setBuilder={setBuilder} onBuild={onBuild} /> : null}
+          {sectionId === "concept" ? <Concept step={step} citedBy={builder.citedBy} onCite={cite} onBuild={onBuild} /> : null}
 
           {sectionId === "graphs" ? (
             <GraphsStage key={`graphs${runKey}`} data={data} step={step} noAnim={skipAnim} subRef={sub} locateRef={locateRef} heroRowRef={heroRowRef} variant={variant} onVariant={setVariant} variantData={variantData} />
