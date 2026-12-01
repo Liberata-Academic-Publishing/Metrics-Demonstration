@@ -565,13 +565,16 @@ function buildScene(corpus) {
 }
 
 /** Quiet ring: one author per paper, two other ring members review it. Nothing links the five except the reviewing. */
+// What a review earns in a planted group: a few percent of the paper (the Concept trade tops out near 9%), never half of it.
+const REVIEW_SHARES = [0.08, 0.05];
+
 function quietRingShares(ring, shares) {
   const n = ring.members.length;
   ring.paperIdx.forEach((paper, k) => {
     shares[paper] = [
-      { person: ring.members[k % n], share: 0.6, role: "author" },
-      { person: ring.members[(k + 2) % n], share: 0.25, role: "reviewer" },
-      { person: ring.members[(k + 3) % n], share: 0.15, role: "reviewer" },
+      { person: ring.members[k % n], share: 0.9, role: "author" },
+      { person: ring.members[(k + 2) % n], share: REVIEW_SHARES[0], role: "reviewer" },
+      { person: ring.members[(k + 3) % n], share: REVIEW_SHARES[1], role: "reviewer" },
     ];
   });
 }
@@ -582,10 +585,10 @@ function labShares(lab, shares, pool, avoid) {
   const n = lab.members.length;
   lab.paperIdx.forEach((paper, k) => {
     shares[paper] = [
-      { person: lab.members[k % n], share: 0.3, role: "author" },
-      { person: lab.members[(k + 1) % n], share: 0.2, role: "author" },
-      { person: outside[(2 * k) % outside.length], share: 0.3, role: "reviewer" },
-      { person: outside[(2 * k + 1) % outside.length], share: 0.2, role: "reviewer" },
+      { person: lab.members[k % n], share: 0.55, role: "author" },
+      { person: lab.members[(k + 1) % n], share: 0.35, role: "author" },
+      { person: outside[(2 * k) % outside.length], share: REVIEW_SHARES[0], role: "reviewer" },
+      { person: outside[(2 * k + 1) % outside.length], share: REVIEW_SHARES[1], role: "reviewer" },
     ];
   });
 }
@@ -595,10 +598,10 @@ function ringShares(ring, shares) {
   const n = ring.members.length;
   ring.paperIdx.forEach((paper, k) => {
     shares[paper] = [
-      { person: ring.members[k % n], share: 0.3, role: "author" },
-      { person: ring.members[(k + 1) % n], share: 0.2, role: "author" },
-      { person: ring.members[(k + 2) % n], share: 0.3, role: "reviewer" },
-      { person: ring.members[(k + 3) % n], share: 0.2, role: "reviewer" },
+      { person: ring.members[k % n], share: 0.55, role: "author" },
+      { person: ring.members[(k + 1) % n], share: 0.35, role: "author" },
+      { person: ring.members[(k + 2) % n], share: REVIEW_SHARES[0], role: "reviewer" },
+      { person: ring.members[(k + 3) % n], share: REVIEW_SHARES[1], role: "reviewer" },
     ];
   });
 }

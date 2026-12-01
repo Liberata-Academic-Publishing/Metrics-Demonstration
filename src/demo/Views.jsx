@@ -171,11 +171,11 @@ export function MarketView({ data, step }) {
       {[
       (
       <div className="vgrid">
-        <Card kicker="Price" title="What is a review or a replication worth?" note="fair market price, per paper">
+        <Card kicker="Price" title="What is a review or a replication worth?" note="capital per paper">
           <PairBars labels={fmp.labels} a={fmp.reviewer} b={fmp.replicator} aName="Peer review" bName="Replication" />
           <p className="vnote">The fair market price (FMP) is the average capital a review or a replication earns on a paper in a field. A citation count has no price at all.</p>
         </Card>
-        <Card kicker="Risk" title="Is it worth the risk?" note="risk premium, by field">
+        <Card kicker="Risk" title="Is it worth the risk?" note="capital above the price">
           <PairBars labels={prem.labels} a={prem.reviewer} b={prem.replicator} aName="Peer review" bName="Replication" fmt={f2} />
           <p className="vnote">The premium is the return above the risk-free rate for each unit of risk taken. Field B pays reviewers most; replication pays most in Field C.</p>
         </Card>
@@ -194,7 +194,7 @@ export function MarketView({ data, step }) {
       <div className="vgrid">
       <Card kicker="Roles" title="Who is rewarded for what?" note="share of all capital">
         <RoleBar author={roles[0]} reviewer={roles[1]} replicator={roles[2]} />
-        <ul className="vlegend big"><li><i className="sw role-author" />Authors</li><li><i className="sw role-reviewer" />Peer reviewers</li><li><i className="sw role-replicator" />Replicators</li></ul>
+        <ul className="vlegend big"><li><i className="sw role-author" />Authors {pct(roles[0] / rolesSum)}</li><li><i className="sw role-reviewer" />Peer reviewers {pct(roles[1] / rolesSum)}</li><li><i className="sw role-replicator" />Replicators {pct(roles[2] / rolesSum)}</li></ul>
         <p className="vnote"><b>{pct(notAuthors)}</b> of the capital goes to people a byline never credits. Citation counts are blind to reviewers and replicators.</p>
       </Card>
       <Card kicker="Fields" title="Where does the capital sit?" note="capital by field">
