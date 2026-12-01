@@ -2,9 +2,11 @@
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
+  # Promotion flow: dev/final-algos -> staging/final-algos -> main. A push to any of the three republishes the whole
+  # site: main at <site>/, staging at <site>/staging/, dev at <site>/dev/. This same file lives on all three branches.
+  # Pushes from the non-main branches deploy only if the github-pages environment allows them (Settings > Environments).
   push:
-    branches: ["main"]
+    branches: ["main", "staging/final-algos", "dev/final-algos"]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -67,6 +69,31 @@ jobs:
           npm run build
           mkdir -p ../dist/staging
           cp -r dist/. ../dist/staging/
+
+      # Optional dev copy, served at <site>/dev/. Promotion flow: dev/final-algos -> staging/final-algos -> main.
+      # Same pattern as staging: built only when the branch exists, so a missing branch never blocks the main deploy.
+      - name: Look for the dev branch (dev/final-algos)
+        id: dev
+        run: |
+          if git ls-remote --exit-code --heads origin dev/final-algos >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout dev branch
+        if: steps.dev.outputs.found == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: dev/final-algos
+          path: dev-src
+      - name: Build dev
+        if: steps.dev.outputs.found == 'true'
+        working-directory: dev-src
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../dist/dev
+          cp -r dist/. ../dist/dev/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
