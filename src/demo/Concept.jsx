@@ -94,6 +94,7 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
           <header className="page-head"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
           <h4 className="paper-title">A Study of Something Useful</h4>
           <p className="byline">Author 1, Author 2 and Author 3</p>
+          <div className="cs-table">
           <div className="cs-item cs-colhead" aria-hidden="true">
             <span>Order</span><span /><span>Days of work</span><span /><span>{cited ? "Reward" : ""}</span>
           </div>
@@ -108,6 +109,7 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
               </li>
             ))}
           </ol>
+          </div>
           <p className="cs-note">
             {cited
               ? <>Cited by {citers}. <b>Every author gets the same reward: {count === 1 ? "one citation" : `${count} citations`}.</b></>
@@ -123,7 +125,7 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
           {showShares ? (
             <>
               <div className="cs-split">
-                <div>
+                <div className="cs-table">
                   <div className="cs-item cs-colhead" aria-hidden="true">
                     <span /><span /><span>Share</span><span>{showCredit ? "Credit" : ""}</span>
                   </div>

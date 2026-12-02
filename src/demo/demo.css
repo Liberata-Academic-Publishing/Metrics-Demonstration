@@ -335,13 +335,14 @@
 .cs .journal { font-size: 0.75em; }
 .cs.concept .page .paper-title { margin: 0 0 0.3em; font-size: 1.25em; }
 .cs .byline { margin: 0 0 0.4em; font-size: 1.07em; }
-.cs-list { list-style: none; margin: 0.25em 0 0; padding: 0; display: grid; gap: 0.6em; }
-.cs-item { display: grid; align-items: center; gap: 0.65em; }
-.cs-today .cs-item { grid-template-columns: 2.6em 4.6em minmax(2em, 1fr) 4.4em 5.8em; }
-.cs-lib .cs-item { grid-template-columns: 0.8em 5.6em 4.4em auto; }
+/* Headings and rows share one grid (the rows are subgrids of .cs-table), so a heading always sits over its column
+   whatever size the heading text is. */
+.cs-table { display: grid; column-gap: 0.65em; align-items: center; }
+.cs-today .cs-table { grid-template-columns: 2.6em 4.6em minmax(2em, 1fr) 4.4em 5.8em; }
+.cs-lib .cs-table { grid-template-columns: 0.8em 5.6em 4.4em auto; }
+.cs-table > .cs-colhead, .cs-table > .cs-list, .cs-table .cs-item { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.cs-list { list-style: none; margin: 0.25em 0 0; padding: 0; row-gap: 0.6em; }
 .cs-colhead { margin-top: 0.55em; font-size: 0.7em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.cs-today .cs-colhead { grid-template-columns: 3.7em 6.6em minmax(2.9em, 1fr) 6.3em 8.3em; gap: 0.93em; }
-.cs-lib .cs-colhead { grid-template-columns: 1.15em 8em 6.3em auto; gap: 0.93em; }
 .cs-pos { font-size: 0.8em; font-weight: 700; color: var(--muted); text-align: center; padding: 0.15em 0; border: 1px solid var(--rule); border-radius: 999px; }
 .cs-name { font-weight: 600; }
 .cs-days { height: 0.55em; background: var(--rule); border-radius: 0.3em; overflow: hidden; }
