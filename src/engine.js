@@ -695,7 +695,7 @@ function jacobiEigen(matrix) {
  * deterministic start. Inside a group scholars are ordered by the Fiedler-like second eigenvector.
  * Edges carry the capital created together, so a group that keeps trading large shares pulls tighter than one-off contacts.
  */
-function spectralOrder(T, { maxK = 7, minK = 2 } = {}) {
+export function spectralOrder(T, { maxK = 7, minK = 2 } = {}) {
   const N = T.length;
   const S = T.map((row, i) => row.map((v, j) => (v + T[j][i] > 1e-9 ? v + T[j][i] : 0)));
   const active = [...Array(N).keys()].filter((i) => S[i].some((v) => v > 0));

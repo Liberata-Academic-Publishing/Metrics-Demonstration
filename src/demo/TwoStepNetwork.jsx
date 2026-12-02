@@ -8,9 +8,12 @@ const H = 500;
  * The two-step capital graph drawn as a network: one dot per contributor, one arrow per author -> reviewer pair that
  * created capital together. Dots are grouped by the communities the spectral clustering found, in the same order
  * (and colours) as the blocks of the heatmap. `labels` maps a person id to the example's c-label.
+ * `plain` draws every dot and line in one neutral colour and hides the community bubbles and numbers; turning it off
+ * colours the communities in (the colours fade, the dots stay put).
  */
 export default function TwoStepNetwork({
-  twoStep, labels = {}, showRing = false, labIds = [], directed = true,
+  twoStep, labels = {}, showRing = false, labIds = [], directed = true, plain = false,
+  kicker = "Two-step capital graph",
   title = "The same graph as a network",
   note = "Dot = contributor, arrow = author → reviewer, thicker = more capital created together. The numbered groups are the blocks of the heatmap, in the same order and colours. Orange outlines are the example’s contributors.",
 }) {
@@ -79,9 +82,9 @@ export default function TwoStepNetwork({
   };
 
   return (
-    <figure className="figure tsn">
+    <figure className={`figure tsn${plain ? " plain" : ""}`}>
       <figcaption>
-        <span className="fig-kicker">Two-step capital graph</span>
+        <span className="fig-kicker">{kicker}</span>
         <span className="fig-title">{title}</span>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Network of authors and reviewers, grouped into communities" onMouseLeave={() => setHover(null)}>
@@ -91,7 +94,7 @@ export default function TwoStepNetwork({
           </marker>
         </defs>
         {centres.map((c, k) => (
-          <circle key={k} cx={c.x} cy={c.y} r={c.r + 16} fill={COMMUNITY_COLORS[k % COMMUNITY_COLORS.length]} opacity={0.07} />
+          <circle key={k} cx={c.x} cy={c.y} r={c.r + 16} className="tsn-bubble" style={{ fill: COMMUNITY_COLORS[k % COMMUNITY_COLORS.length] }} />
         ))}
         {edges.map((e, n) => {
           const same = comm[e.i] === comm[e.j];
@@ -101,7 +104,8 @@ export default function TwoStepNetwork({
               key={n}
               d={path(e)}
               fill="none"
-              stroke={same ? COMMUNITY_COLORS[comm[e.i] % COMMUNITY_COLORS.length] : "#8a94b0"}
+              style={{ stroke: same && !plain ? COMMUNITY_COLORS[comm[e.i] % COMMUNITY_COLORS.length] : "#8a94b0" }}
+              className="tsn-edge"
               strokeWidth={0.8 + 2.6 * Math.sqrt(e.v / max)}
               opacity={lit ? (same ? 0.62 : 0.4) : 0.06}
               markerEnd={directed ? "url(#tsn-arrow)" : undefined}
@@ -115,7 +119,7 @@ export default function TwoStepNetwork({
           const inLab = labIdx.includes(i);
           return (
             <g key={s.id} onMouseEnter={() => setHover(i)}>
-              <circle cx={pos[i].x} cy={pos[i].y} r={mark ? 7 : 5.5} fill={COMMUNITY_COLORS[comm[i] % COMMUNITY_COLORS.length]} stroke={mark ? "#f1833e" : inRing ? "#c9a400" : inLab ? "#1a9e63" : "#fff"} strokeWidth={mark || inRing || inLab ? 3 : 1.5}>
+              <circle cx={pos[i].x} cy={pos[i].y} r={mark ? 7 : 5.5} className="tsn-dot" style={{ fill: plain ? "#8a94b0" : COMMUNITY_COLORS[comm[i] % COMMUNITY_COLORS.length] }} stroke={mark ? "#f1833e" : inRing ? "#c9a400" : inLab ? "#1a9e63" : "#fff"} strokeWidth={mark || inRing || inLab ? 3 : 1.5}>
                 <title>{`${s.label} · community ${comm[i] + 1}`}</title>
               </circle>
               {mark ? <text x={pos[i].x} y={pos[i].y - 12} className="tsn-label">{mark}</text> : null}
@@ -126,14 +130,14 @@ export default function TwoStepNetwork({
           const bx = Math.min(W - 14, Math.max(14, c.x + (c.r + 24) * Math.cos(c.ang)));
           const by = Math.min(H - 14, Math.max(14, c.y + (c.r + 24) * Math.sin(c.ang)));
           return (
-            <g key={`n${k}`}>
+            <g key={`n${k}`} className="tsn-badge">
               <circle cx={bx} cy={by} r={10} fill={COMMUNITY_COLORS[k % COMMUNITY_COLORS.length]} />
               <text x={bx} y={by + 4} className="tsn-num">{k + 1}</text>
             </g>
           );
         })}
       </svg>
-      <p className="twostep-note tsn-note">{note}</p>
+      {note ? <p className="twostep-note tsn-note">{note}</p> : null}
     </figure>
   );
 }

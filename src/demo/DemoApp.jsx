@@ -252,14 +252,10 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   }, [sectionId, step]);
   const cite = (name) => setBuilder((b) => (b.citedBy.includes(name) ? b : { ...b, citedBy: [...b.citedBy, name] }));
 
-  // Second flight: node -> row of the shares matrix.
+  // (The second flight, node -> m1's row of the shares matrix, is off: Shares now shows the pink papers, not m1.)
   useEffect(() => {
-    if (sectionId === "graphs" && step === 1 && landed.current && !skipAnim) {
-      setFly({ key: "row", from: landed.current, kind: "row" });
-      landed.current = null;
-    }
-    if (sectionId !== "graphs") landed.current = null;
-  }, [sectionId, step, skipAnim]);
+    if (sectionId !== "graphs" || step === 1) landed.current = null;
+  }, [sectionId, step]);
 
   const nav = useRef({});
   nav.current = { sectionId, step, count: cfg.steps.length, flying: Boolean(fly) };

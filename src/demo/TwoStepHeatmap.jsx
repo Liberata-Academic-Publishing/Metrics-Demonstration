@@ -34,7 +34,7 @@ export function Scree({ values = [], k }) {
  * reviewing each other shows up as one dense block. A flag to investigate, not a verdict (pair with risk).
  */
 export default function TwoStepHeatmap({
-  twoStep, mark = [], labMark = [], showRing: ringProp, onRing, showScree = true,
+  twoStep, mark = [], labMark = [], showRing: ringProp, onRing, showScree = true, ringButton = true,
   kicker = "Two-step capital graph", title = "Capital authors and reviewers created together",
   colLabel = "Reviewers (columns), grouped into communities", rowLabel = "Authors (rows)",
   note = "A dense block is a group that keeps reviewing each other’s work: a flag to investigate, not a verdict. Read it with risk.",
@@ -164,9 +164,11 @@ export default function TwoStepHeatmap({
       <figcaption>
         <span className="fig-kicker">{kicker}</span>
         <span className="fig-title">{title}</span>
-        <button type="button" className={`ring-btn${showRing ? " on" : ""}`} onClick={() => setShowRing((v) => !v)}>
-          {showRing ? "Hide" : "Mark"} the planted ring
-        </button>
+        {ringButton ? (
+          <button type="button" className={`ring-btn${showRing ? " on" : ""}`} onClick={() => setShowRing((v) => !v)}>
+            {showRing ? "Hide" : "Mark"} the planted ring
+          </button>
+        ) : null}
       </figcaption>
       <div className="twostep-wrap" ref={wrapRef}>
         <canvas ref={canvasRef} role="img" aria-label="Author by reviewer capital, clustered" onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
@@ -183,7 +185,7 @@ export default function TwoStepHeatmap({
           <p className="twostep-note">Spectral clustering: the eigenvalues near zero count the groups that barely mix, and the jump after them fixes k.</p>
         </div>
       ) : null}
-      <p className="twostep-note">{note}</p>
+      {note ? <p className="twostep-note">{note}</p> : null}
     </figure>
   );
 }
