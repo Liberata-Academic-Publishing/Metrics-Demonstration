@@ -37,7 +37,7 @@
 .demo-stage { flex: 1; min-height: 0; }
 .demo-foot { margin-top: 8px; font-size: 11px; color: var(--muted); }
 .demo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.demo-pair .network-stage { height: min(60vh, 560px); }
+.demo-pair .network-stage { height: min(calc(60 * var(--vh)), 560px); }
 
 /* Concept */
 @keyframes pop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
@@ -95,7 +95,7 @@
 .prod-note { margin: 22px 0 0; font-size: 16px; line-height: 1.5; max-width: 900px; }
 
 /* Two-step capital heatmap */
-.twostep-wrap { position: relative; height: min(60vh, 560px); }
+.twostep-wrap { position: relative; height: min(calc(60 * var(--vh)), 560px); }
 .twostep-wrap canvas { width: 100%; height: 100%; display: block; }
 .ring-btn { margin-left: auto; font: inherit; font-weight: 700; padding: 6px 14px; border: 1px solid #c9a400; background: var(--sheet); color: var(--ink); cursor: pointer; }
 .ring-btn.on { background: #fff3b0; }
@@ -251,7 +251,7 @@
 .shares-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .shares-pair .shares-matrix { overflow-x: auto; }
 .shares-pair .sm-table th, .shares-pair .sm-table td { padding: 7px 9px; min-width: 48px; font-size: 14px; }
-.shares-graph svg { width: 100%; height: auto; max-height: 62vh; margin-top: 8px; }
+.shares-graph svg { width: 100%; height: auto; max-height: calc(62 * var(--vh)); margin-top: 8px; }
 .sg-head { font-size: 12px; fill: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 .sg-label { font-size: 13px; fill: var(--ink); }
 .sg-edge { fill: none; stroke: var(--track, #b9b6ad); opacity: 0.5; stroke-linecap: round; animation: sg-in 500ms ease both; }
@@ -274,7 +274,7 @@
 .graph-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; min-height: 0; }
 .graph-step.with-matrix .graph-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
 .gscene { border: 1px solid var(--rule); border-radius: 16px; padding: 8px 8px 10px; background: #fff; }
-.gscene svg { width: 100%; height: auto; max-height: 62vh; display: block; }
+.gscene svg { width: 100%; height: auto; max-height: calc(62 * var(--vh)); display: block; }
 .gs-cite { stroke: var(--ink); fill: none; transition: stroke-width 700ms ease, opacity 700ms ease; }
 .gs-headpath { fill: var(--ink); opacity: 0.7; }
 .gs-wlabel { font-size: 13px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
@@ -322,3 +322,79 @@
 
 .nmatrix td.nm-cell.blk-end { margin-right: 4px; }
 .nmatrix .blk { padding: 4px 6px; }
+
+/* ───────────── Concept: one idea per step, driven by the clicker ─────────────
+   Sized in em off one base that grows with the screen, so the page reads on a projector or a laptop alike. 1em here is what 15px was at the original size. */
+.cs { display: flex; flex-direction: column; gap: 0.8em; min-height: 100%; font-size: clamp(15px, min(2.5 * var(--vh), 1.55 * var(--vw)), 32px); }
+.cs .pages { gap: 0.9em; }
+/* From Weighting on, a card sits under the pages: stretch the pages so the page reaches the bottom of the stage. */
+.cs.cs-fill .pages { flex: 1; }
+.cs .page { display: flex; flex-direction: column; min-height: 0; padding: 0.85em 1.1em; }
+.cs .page-head { margin-bottom: 0.5em; }
+.cs .tag { font-size: 0.73em; padding: 0.15em 0.65em; }
+.cs .journal { font-size: 0.75em; }
+.cs.concept .page .paper-title { margin: 0 0 0.3em; font-size: 1.25em; }
+.cs .byline { margin: 0 0 0.4em; font-size: 1.07em; }
+/* Headings and rows share one grid (the rows are subgrids of .cs-table), so a heading always sits over its column
+   whatever size the heading text is. */
+.cs-table { display: grid; column-gap: 0.65em; align-items: center; }
+.cs-today .cs-table { grid-template-columns: 2.6em 4.6em minmax(2em, 1fr) 4.4em 5.8em; }
+.cs-lib .cs-table { grid-template-columns: 0.8em 5.6em 4.4em auto; }
+.cs-table > .cs-colhead, .cs-table > .cs-list, .cs-table .cs-item { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.cs-list { list-style: none; margin: 0.25em 0 0; padding: 0; row-gap: 0.6em; }
+.cs-colhead { margin-top: 0.55em; font-size: 0.7em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.cs-pos { font-size: 0.8em; font-weight: 700; color: var(--muted); text-align: center; padding: 0.15em 0; border: 1px solid var(--rule); border-radius: 999px; }
+.cs-name { font-weight: 600; }
+.cs-days { height: 0.55em; background: var(--rule); border-radius: 0.3em; overflow: hidden; }
+.cs-days i { display: block; height: 100%; background: #a8a29e; border-radius: 0.3em; }
+.cs-num { font-size: 0.87em; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.cs-cite { font-size: 0.8em; font-weight: 700; text-align: center; padding: 0.25em 0.6em; border-radius: 999px; background: #f1f0ee; color: #57534e; animation: cs-in 260ms ease both; }
+.cs-cite.is-off { visibility: hidden; }
+.cs-dot { width: 0.8em; height: 0.8em; border-radius: 50%; }
+.cs-dot-lg { width: 1.45em; height: 1.45em; }
+.cs-share { font-size: 1.33em; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; animation: pop 320ms ease; }
+.cs-credit { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; animation: pop 320ms ease; }
+/* One hue per holder, checked with the dataviz palette validator: every pair of touching slices passes (incl. the wrap). */
+.cs-s0 { background: #f47230; fill: #f47230; }
+.cs-s1 { background: #257de0; fill: #257de0; }
+.cs-s2 { background: #00b894; fill: #00b894; }
+.cs-sr { background: #6a4ce2; fill: #6a4ce2; }
+.cs-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12em); align-items: center; gap: 1em; }
+.cs-pie { display: block; width: 100%; height: auto; animation: cs-in 260ms ease both; }
+.cs-pie path { stroke: var(--sheet); stroke-width: 2; stroke-linejoin: round; }
+.cs-note { margin: 0.9em 0 0; font-size: 0.87em; line-height: 1.4; color: var(--muted); }
+.cs-note b { color: var(--ink); }
+.cs-footnote { font-size: 1.1em; color: var(--ink); }
+.cs-locked { flex: 1; display: grid; place-items: center; min-height: 8em; margin: 0.6em 0 0.2em; border: 2px dashed var(--rule); border-radius: 0.7em; color: var(--muted); font-weight: 600; }
+.cs-card { padding: 0.9em 1.2em; background: var(--surface, var(--sheet)); border: 1px solid var(--rule); border-radius: 1em; animation: cs-in 260ms ease both; }
+.cs-card h3 { margin: 0 0 0.3em; font-size: 0.87em; letter-spacing: 0.06em; text-transform: uppercase; }
+.cs-card p { margin: 0 0 0.8em; font-size: 0.93em; color: var(--muted); }
+.cs-card p:last-child { margin: 0.8em 0 0; }
+.cs-examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; }
+.cs-example { display: flex; align-items: center; gap: 0.8em; padding: 0.65em 0.95em; background: var(--sheet); border: 1px solid var(--rule); border-radius: 0.8em; }
+.cs-example b { display: block; font-size: 0.93em; }
+.cs-example small { font-size: 0.8em; color: var(--muted); }
+.cs-example.is-free { font: inherit; color: inherit; text-align: left; border: 1px dashed var(--brand); cursor: grab; touch-action: none; user-select: none; transition: box-shadow 120ms ease, transform 120ms ease; }
+.cs-example.is-free:hover { border-style: solid; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(13, 27, 84, 0.1); }
+.cs-example.is-cited small { color: var(--good); font-weight: 700; }
+.cs-refs { display: grid; grid-template-columns: repeat(2, 0.65em); gap: 0.27em; flex: none; }
+.cs-refs i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--rule); }
+.cs-refs i.is-us { background: var(--brand); }
+.cs-gives { margin-left: auto; font-size: 1.45em; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cs-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8em; margin-top: 0.5em; }
+.cs-offer-text { font-size: 1.07em; }
+.cs-accepted { padding: 0.25em 0.8em; border-radius: 999px; background: var(--role-reviewer-tint); color: var(--good); font-weight: 800; }
+.cs-tray { display: flex; align-items: center; flex-wrap: wrap; gap: 0.9em; }
+.cs-tray .refdots { grid-template-columns: repeat(2, 0.45em); gap: 0.2em; width: auto; }
+.cs-tray .refdots i { width: 0.45em; height: 0.45em; }
+.cs-tray .card { padding: 0.45em 0.8em; gap: 0.6em; cursor: grab; }
+.cs-tray .card-text b { font-size: 0.95em; }
+.cs-tray .card-text small { font-size: 0.72em; }
+.cs-hint { font-size: 0.93em; color: var(--muted); }
+.cs .pages.is-dropping .page { outline: 2px dashed var(--brand); outline-offset: 3px; }
+/* The button always sits at the bottom of the screen, small, out of the way of the content. */
+.cs .sheet-actions { margin-top: auto; }
+.cs .sheet-actions .build { font-size: 0.75em; padding: 0.45em 1.15em; }
+.cs-appear { animation: cs-in 260ms ease both; }
+@keyframes cs-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cs-card, .cs-appear, .cs-cite, .cs-share, .cs-credit, .cs-pie { animation: none; } }

@@ -19,11 +19,9 @@ export default function Productivity({ stats, correction, onCorrection }) {
   const b = stats[1];
   return (
     <section className="prod" aria-label="Fairness across fields">
+      <div className="unit-banner capital"><b>CAPITAL</b><span>created per scholar per year</span></div>
       <header className="prod-head">
-        <div>
-          <h2>Capital created per scholar per year</h2>
-          <p>Each paper mints capital when it cites. Fields where people publish more often mint more per person.</p>
-        </div>
+        <h2>Is capital created fairly across fields?</h2>
         <div className="seg" role="group" aria-label="Citation correction factor">
           {MODES.map(([id, label]) => (
             <button key={id} type="button" className={correction === id ? "on" : ""} onClick={() => onCorrection(id)}>{label}</button>
@@ -39,9 +37,11 @@ export default function Productivity({ stats, correction, onCorrection }) {
               <span className={`prod-bar seg-${[0, 1, 2][i % 3]}`} style={{ width: `${(100 * s.mintedPerScholarYear) / max}%` }} />
             </span>
             <span className="prod-val">{f3(s.mintedPerScholarYear)}</span>
-            <span className="prod-pub">ρ {f3(s.rho)} papers / scholar / yr</span>
-            <span className={`prod-ext${s.externalShare === 0 ? " zero" : ""}`}>
-              external impact <strong>{Math.round(100 * s.externalShare)}%</strong>
+            <span className="prod-meta">
+              <span className="prod-pub">{f3(s.rho)} papers per scholar per year</span>
+              <span className={`prod-ext${s.externalShare === 0 ? " zero" : ""}`}>
+                external impact <strong>{Math.round(100 * s.externalShare)}%</strong>
+              </span>
             </span>
           </div>
         ))}

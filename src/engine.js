@@ -565,13 +565,16 @@ function buildScene(corpus) {
 }
 
 /** Quiet ring: one author per paper, two other ring members review it. Nothing links the five except the reviewing. */
+// What a review earns in a planted group: a few percent of the paper (the Concept trade tops out near 9%), never half of it.
+const REVIEW_SHARES = [0.08, 0.05];
+
 function quietRingShares(ring, shares) {
   const n = ring.members.length;
   ring.paperIdx.forEach((paper, k) => {
     shares[paper] = [
-      { person: ring.members[k % n], share: 0.6, role: "author" },
-      { person: ring.members[(k + 2) % n], share: 0.25, role: "reviewer" },
-      { person: ring.members[(k + 3) % n], share: 0.15, role: "reviewer" },
+      { person: ring.members[k % n], share: 0.9, role: "author" },
+      { person: ring.members[(k + 2) % n], share: REVIEW_SHARES[0], role: "reviewer" },
+      { person: ring.members[(k + 3) % n], share: REVIEW_SHARES[1], role: "reviewer" },
     ];
   });
 }
@@ -582,10 +585,10 @@ function labShares(lab, shares, pool, avoid) {
   const n = lab.members.length;
   lab.paperIdx.forEach((paper, k) => {
     shares[paper] = [
-      { person: lab.members[k % n], share: 0.3, role: "author" },
-      { person: lab.members[(k + 1) % n], share: 0.2, role: "author" },
-      { person: outside[(2 * k) % outside.length], share: 0.3, role: "reviewer" },
-      { person: outside[(2 * k + 1) % outside.length], share: 0.2, role: "reviewer" },
+      { person: lab.members[k % n], share: 0.55, role: "author" },
+      { person: lab.members[(k + 1) % n], share: 0.35, role: "author" },
+      { person: outside[(2 * k) % outside.length], share: REVIEW_SHARES[0], role: "reviewer" },
+      { person: outside[(2 * k + 1) % outside.length], share: REVIEW_SHARES[1], role: "reviewer" },
     ];
   });
 }
@@ -595,10 +598,10 @@ function ringShares(ring, shares) {
   const n = ring.members.length;
   ring.paperIdx.forEach((paper, k) => {
     shares[paper] = [
-      { person: ring.members[k % n], share: 0.3, role: "author" },
-      { person: ring.members[(k + 1) % n], share: 0.2, role: "author" },
-      { person: ring.members[(k + 2) % n], share: 0.3, role: "reviewer" },
-      { person: ring.members[(k + 3) % n], share: 0.2, role: "reviewer" },
+      { person: ring.members[k % n], share: 0.55, role: "author" },
+      { person: ring.members[(k + 1) % n], share: 0.35, role: "author" },
+      { person: ring.members[(k + 2) % n], share: REVIEW_SHARES[0], role: "reviewer" },
+      { person: ring.members[(k + 3) % n], share: REVIEW_SHARES[1], role: "reviewer" },
     ];
   });
 }
@@ -692,7 +695,7 @@ function jacobiEigen(matrix) {
  * deterministic start. Inside a group scholars are ordered by the Fiedler-like second eigenvector.
  * Edges carry the capital created together, so a group that keeps trading large shares pulls tighter than one-off contacts.
  */
-function spectralOrder(T, { maxK = 7, minK = 2 } = {}) {
+export function spectralOrder(T, { maxK = 7, minK = 2 } = {}) {
   const N = T.length;
   const S = T.map((row, i) => row.map((v, j) => (v + T[j][i] > 1e-9 ? v + T[j][i] : 0)));
   const active = [...Array(N).keys()].filter((i) => S[i].some((v) => v > 0));
@@ -1252,6 +1255,9 @@ function computeMetrics(corpus, view) {
   const everyone = [...Array(N).keys()];
   const fmpReviewer = [];
   const fmpReplicator = [];
+  // The same price in shares: the average fraction of a paper's credit held by its reviewers (replicators), per paper of the field.
+  const fmpShareReviewer = [];
+  const fmpShareReplicator = [];
   const premiumReviewer = [];
   const premiumReplicator = [];
   activeTopics.forEach((topic) => {
@@ -1261,6 +1267,9 @@ function computeMetrics(corpus, view) {
     const replicatorPrice = sumRole("replicator", inField, everyone) / count;
     fmpReviewer.push(reviewerPrice);
     fmpReplicator.push(replicatorPrice);
+    const shareOf = (role) => inField.reduce((t, i) => t + corpus.shares[i].reduce((a, r) => a + (r.role === role ? r.share : 0), 0), 0) / count;
+    fmpShareReviewer.push(shareOf("reviewer"));
+    fmpShareReplicator.push(shareOf("replicator"));
     const authored = inField.filter((paperIndex) => (
       corpus.shares[paperIndex].some((share) => wrotePaper(share) && subsetSet.has(share.person))
     ));
@@ -1670,6 +1679,7 @@ function computeMetrics(corpus, view) {
       impact_of_quality_control: metric(qualityImpact),
       charts: {
         fmp: { labels: activeTopics, reviewer: fmpReviewer, replicator: fmpReplicator },
+        fmp_share: { labels: activeTopics, reviewer: fmpShareReviewer, replicator: fmpShareReplicator },
         premium: { labels: activeTopics, reviewer: premiumReviewer, replicator: premiumReplicator },
         // One value per paper behind each average, for the demo's distribution cards.
         dist: {

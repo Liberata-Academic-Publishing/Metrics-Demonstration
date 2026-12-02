@@ -34,7 +34,7 @@ export function Scree({ values = [], k }) {
  * reviewing each other shows up as one dense block. A flag to investigate, not a verdict (pair with risk).
  */
 export default function TwoStepHeatmap({
-  twoStep, mark = [], labMark = [], showRing: ringProp, onRing, showScree = true,
+  twoStep, mark = [], labMark = [], showRing: ringProp, onRing, showScree = true, ringButton = true,
   kicker = "Two-step capital graph", title = "Capital authors and reviewers created together",
   colLabel = "Reviewers (columns), grouped into communities", rowLabel = "Authors (rows)",
   note = "A dense block is a group that keeps reviewing each other’s work: a flag to investigate, not a verdict. Read it with risk.",
@@ -58,9 +58,11 @@ export default function TwoStepHeatmap({
     if (!canvas || !wrap || !n) return undefined;
     const paint = () => {
       const rect = wrap.getBoundingClientRect();
-      const width = Math.max(1, rect.width);
-      const height = Math.max(1, rect.height);
-      const dpr = window.devicePixelRatio || 1;
+      // layout size (the demo may be scaled up on a big screen), bitmap at screen resolution
+      const k = rect.width && wrap.offsetWidth ? rect.width / wrap.offsetWidth : 1;
+      const width = Math.max(1, wrap.offsetWidth);
+      const height = Math.max(1, wrap.offsetHeight);
+      const dpr = (window.devicePixelRatio || 1) * k;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       const ctx = canvas.getContext("2d");
@@ -146,11 +148,14 @@ export default function TwoStepHeatmap({
 
   const onMove = (event) => {
     const rect = canvasRef.current.getBoundingClientRect();
+    const k = rect.width && canvasRef.current.offsetWidth ? rect.width / canvasRef.current.offsetWidth : 1;
+    const px = (event.clientX - rect.left) / k;
+    const py = (event.clientY - rect.top) / k;
     const { cell, x0, y0 } = geom.current;
-    const j = Math.floor((event.clientX - rect.left - x0) / cell);
-    const i = Math.floor((event.clientY - rect.top - y0) / cell);
+    const j = Math.floor((px - x0) / cell);
+    const i = Math.floor((py - y0) / cell);
     if (i < 0 || j < 0 || i >= n || j >= n) { setTip(null); return; }
-    setTip({ x: event.clientX - rect.left + 12, y: event.clientY - rect.top + 12, ...cellTip(scholars[i].label, scholars[j].label, values[i][j]) });
+    setTip({ x: px + 12, y: py + 12, ...cellTip(scholars[i].label, scholars[j].label, values[i][j]) });
   };
 
   if (!n) return null;
@@ -159,9 +164,11 @@ export default function TwoStepHeatmap({
       <figcaption>
         <span className="fig-kicker">{kicker}</span>
         <span className="fig-title">{title}</span>
-        <button type="button" className={`ring-btn${showRing ? " on" : ""}`} onClick={() => setShowRing((v) => !v)}>
-          {showRing ? "Hide" : "Mark"} the planted ring
-        </button>
+        {ringButton ? (
+          <button type="button" className={`ring-btn${showRing ? " on" : ""}`} onClick={() => setShowRing((v) => !v)}>
+            {showRing ? "Hide" : "Mark"} the planted ring
+          </button>
+        ) : null}
       </figcaption>
       <div className="twostep-wrap" ref={wrapRef}>
         <canvas ref={canvasRef} role="img" aria-label="Author by reviewer capital, clustered" onMouseMove={onMove} onMouseLeave={() => setTip(null)} />
@@ -178,7 +185,7 @@ export default function TwoStepHeatmap({
           <p className="twostep-note">Spectral clustering: the eigenvalues near zero count the groups that barely mix, and the jump after them fixes k.</p>
         </div>
       ) : null}
-      <p className="twostep-note">{note}</p>
+      {note ? <p className="twostep-note">{note}</p> : null}
     </figure>
   );
 }

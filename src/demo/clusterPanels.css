@@ -1,0 +1,29 @@
+/* Graphs, Cluster and Collusion steps (whole dataset): the network on the left, one panel on the right that changes
+   with each press (capital matrix, Laplacian eigenvalues, two-step matrix). */
+.graph-step.with-net .graph-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.cl-panel { padding: 10px 12px 12px; min-width: 0; }
+.cl-wrap, .graph-step.with-net .twostep-wrap { position: relative; height: clamp(300px, calc(100 * var(--vh, 1vh) - 300px), 760px); }
+.cl-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.graph-step.with-net .tsn svg { max-height: calc(100 * var(--vh, 1vh) - 300px); }
+.graph-step.with-net .twostep { overflow: hidden; }
+
+/* Network: plain (one colour) until the communities are found, then the colours fade in. */
+.tsn-dot { transition: fill 700ms ease; }
+.tsn-edge { transition: stroke 700ms ease, opacity 300ms ease; }
+.tsn-bubble { opacity: 0.07; transition: opacity 700ms ease; }
+.tsn-badge { transition: opacity 500ms ease 300ms; }
+.tsn.plain .tsn-bubble, .tsn.plain .tsn-badge { opacity: 0; transition-delay: 0ms; }
+
+/* Eigenvalues: the bars grow in one after another. */
+.cl-eig { width: 100%; height: auto; max-height: calc(100 * var(--vh, 1vh) - 300px); display: block; }
+.cl-grid { stroke: var(--rule, #e3e7ee); stroke-width: 1; }
+.cl-tick { font: 500 13px Figtree, Helvetica, sans-serif; fill: var(--muted); }
+.cl-gap { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; }
+.cl-gaplabel { font: 700 15px Figtree, Helvetica, sans-serif; fill: var(--ink); }
+.cl-bar rect { transform-box: fill-box; transform-origin: bottom; animation: cl-grow 500ms ease both; animation-delay: calc(var(--i) * 70ms); }
+@keyframes cl-grow { from { transform: scaleY(0); } to { transform: none; } }
+.shell .cl-eig .cl-tick { font-size: min(calc(13px / var(--k, 1)), 22px); }
+.shell .cl-eig .cl-gaplabel { font-size: min(calc(15px / var(--k, 1)), 26px); }
+.cl-how { margin: 10px 0 0; text-align: center; font-size: clamp(15px, 1.15vw, 24px); color: var(--ink); line-height: 1.35; }
+.cl-how b { font-weight: 700; }
+.graph-step.with-net .cl-eig { max-height: calc(100 * var(--vh, 1vh) - 470px); }

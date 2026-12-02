@@ -1,0 +1,157 @@
+/* Graphs, Today step only (TodayGraph.jsx). */
+.tg-cite { transition: opacity 700ms ease; }
+.tg-line { stroke: var(--ink); fill: none; stroke-linecap: butt; transition: stroke-width 700ms ease, d 700ms ease; }
+.tg-head { fill: var(--ink); stroke: none; transition: d 700ms ease; }
+.tg-wlabel { font-size: 16px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.tg-node { fill: var(--c1); stroke: #fff; stroke-width: 2; transition: r 700ms ease; }
+.tg-paper.tone-pink .tg-node { fill: var(--c2); }
+.tg-paper.hero .tg-node { stroke: #f59e0b; stroke-width: 4; }
+.tg-plabel { font-size: 17px; fill: var(--ink); font-weight: 500; }
+.tg-paper.hero .tg-plabel { fill: var(--ink); font-weight: 600; }
+.tg-refs { font-size: 15px; fill: var(--muted); }
+.tg-pval { font-size: 16px; font-weight: 600; fill: #fff; pointer-events: none; }
+.shell .tg .tg-plabel, .shell .tg .tg-wlabel, .shell .tg .tg-pval { font-size: min(calc(17px / var(--k, 1)), 28px); }
+.shell .tg .tg-refs { font-size: min(calc(15px / var(--k, 1)), 24px); }
+
+
+/* Layout: the picture fills the card; on the matrix sub-step of Shares it slides left and the matrix comes in. */
+.tg { display: flex; align-items: flex-start; min-width: 0; }
+.tg-panel { flex: 0 0 100%; min-width: 0; transition: flex-basis 750ms ease; }
+.tg svg { display: block; margin: 0 auto; width: 100%; max-height: 64vh; }
+.tg-mxwrap { flex: 0 0 0%; min-width: 0; overflow: hidden; opacity: 0; margin-left: 0;
+  transition: flex-basis 750ms ease, opacity 450ms ease, margin-left 750ms ease; }
+.tg.tg-split .tg-panel { flex-basis: 34%; }
+.tg.tg-split .tg-mxwrap { flex-basis: calc(66% - 14px); margin-left: 14px; opacity: 1; transition-delay: 0ms, 450ms, 0ms; }
+
+/* Today -> Shares, in three beats: the web shrinks, the other papers fade and blur, the contributors grow out. */
+.tg-world { transform-box: view-box; transform-origin: 400px 250px; transition: transform 700ms ease; }
+.tg-shares .tg-world { transform: scale(0.72); }
+/* Beside the matrix the panel is narrow, so zoom onto m1, X, Y and their people. */
+.tg-split .tg-world { transform: scale(0.95) translate(75px, 95px); }
+.tg-fade { transition: opacity 500ms ease, filter 500ms ease; }
+.tg-shares .tg-fade { opacity: 0.12; filter: blur(2.5px); transition-delay: 700ms; }
+.tg-shares .tg-pval { opacity: 0; }
+.tg-pval { transition: opacity 400ms ease; }
+
+.tg-share { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-opacity: 0.85;
+  transition: stroke-dashoffset 250ms ease; }
+.tg-shares .tg-share { stroke-dashoffset: 0; transition: stroke-dashoffset 550ms ease calc(1250ms + var(--i) * 90ms), stroke-width 400ms ease 0ms; }
+.tg-capital .tg-share { transition: stroke-dashoffset 0ms, stroke-width 600ms ease 3700ms; }
+.tg-share.role-author { stroke: var(--role-author); } .tg-share.role-reviewer { stroke: var(--role-reviewer); } .tg-share.role-replicator { stroke: var(--role-replicator); }
+
+.tg-person { opacity: 0; transition: opacity 200ms ease; }
+.tg-shares .tg-person { opacity: 1; transition: opacity 400ms ease; transition-delay: calc(1500ms + var(--i) * 90ms); }
+.tg-pnode { stroke: #fff; stroke-width: 2; }
+.tg-person.role-author .tg-pnode { fill: var(--role-author); } .tg-person.role-reviewer .tg-pnode { fill: var(--role-reviewer); } .tg-person.role-replicator .tg-pnode { fill: var(--role-replicator); }
+.tg-pname { font-size: 18px; fill: var(--muted); font-weight: 500; }
+.tg-pshare { font-size: 21px; fill: var(--ink); font-weight: 700; }
+.shell .tg .tg-pname { font-size: min(calc(18px / var(--k, 1)), 30px); }
+.shell .tg .tg-pshare { font-size: min(calc(21px / var(--k, 1)), 34px); }
+
+/* Beside the matrix the graph is small, so its text stops keeping a fixed screen size (that made the labels collide)
+   and scales with the drawing instead. */
+.shell .tg.tg-split .tg-plabel { font-size: 21px; }
+.shell .tg.tg-split .tg-pname { font-size: 16px; }
+.shell .tg.tg-split .tg-pshare, .shell .tg.tg-split .tg-pcap { font-size: 20px; }
+.shell .tg.tg-split .tg-pw { font-size: 19px; }
+
+/* Shares / capital matrix: the original matrix's look (.nmatrix), every contributor under every role, shrunk to fit. */
+.tg .nmatrix { padding: 10px 12px; }
+.tg .nm-scroll { overflow: visible; }
+.tg .nmatrix table { width: 100%; table-layout: fixed; border-spacing: 2px; }
+.tg .nmatrix thead th:first-child, .tg .nmatrix tbody th { width: 5.4em; padding-right: 6px; }
+.tg .nmatrix th.sum, .tg .nmatrix td.sum { width: 2.8em; padding-left: 4px; }
+.tg .nmatrix td.nm-cell { width: auto; min-width: 0; height: clamp(26px, 2.6vw, 48px); font-size: clamp(8px, 0.62vw, 13px); border-radius: 4px; }
+.tg .nmatrix .names th { font-size: clamp(8px, 0.6vw, 12px); }
+.tg .nmatrix .blk { font-size: clamp(9px, 0.7vw, 14px); padding: 4px 2px; }
+.tg .nmatrix tbody th { font-size: clamp(10px, 0.8vw, 16px); }
+.tg .nmatrix td.sum, .tg .nmatrix th.sum { font-size: clamp(10px, 0.75vw, 15px); }
+.tg .nmatrix .fig-title { font-size: clamp(12px, 0.9vw, 18px); }
+
+/* Shares -> Capital. 0 ms: everything but the three paper nodes blurs out (people and their lines; the matrix keeps its shares).
+   500 ms: each node shows its w. 900 + 350r ms: row r's w flies from its node to its row (TodayGraph, .tg-fly), then
+   sweeps right from 1800 + 350r ms for 1200 ms; as it passes, each entry becomes share x w and the last column becomes w.
+   ~3900 ms: the people come back, now showing their capital. --r is the row, --j the column, --n the column count. */
+.tg { position: relative; }
+.tg-matrix td, .tg-matrix th.sum { position: relative; }
+.tg-matrix .v-s, .tg-matrix .v-c { transition: opacity 350ms ease, filter 350ms ease; }
+.tg-matrix .v-c { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; filter: blur(3px); }
+.tg-matrix td.sum .v-c { padding-left: 4px; }
+.tg-matrix.capital .v-s { opacity: 0; filter: blur(3px); transition-duration: 300ms; }
+.tg-matrix.capital .v-c { opacity: 1; filter: none; transition-duration: 300ms; }
+/* The shares stay until the row's w reaches them, then swap for share x w on the spot. */
+.tg-matrix.capital td.nm-cell .v-s, .tg-matrix.capital td.nm-cell .v-c, .tg-matrix.capital td.nm-cell.on { transition-delay: calc(1800ms + var(--r) * 350ms + (var(--j) + 0.5) / var(--n) * 1200ms); }
+.tg-matrix.capital td.sum .v-s, .tg-matrix.capital td.sum .v-c { transition-delay: calc(3000ms + var(--r) * 350ms); }
+.tg-matrix.capital th.sum .v-s, .tg-matrix.capital th.sum .v-c { transition-delay: 3700ms; }
+.tg-matrix td.nm-cell.on { transition: background-color 400ms ease, color 400ms ease; }
+
+.tg-fly { position: absolute; left: 0; top: 0; z-index: 5; padding: 0.2em 0.6em; border-radius: 999px; white-space: nowrap; opacity: 0;
+  background: var(--ink); color: #fff; font-weight: 700; font-size: clamp(12px, 0.95vw, 19px); line-height: 1.4; pointer-events: none;
+  box-shadow: 0 3px 10px rgba(13, 27, 84, 0.3); }
+
+.tg-capital .tg-share, .tg-capital .tg-person { animation: tg-dip 4400ms ease both; }
+@keyframes tg-dip {
+  0% { opacity: 1; filter: none; }
+  10% { opacity: 0.1; filter: blur(2.5px); }
+  88% { opacity: 0.1; filter: blur(2.5px); }
+  100% { opacity: 1; filter: none; }
+}
+.tg-pshare { transition: opacity 350ms ease, filter 350ms ease; }
+.tg-capital .tg-pshare { opacity: 0; filter: blur(3px); }
+.tg-pw { font-size: 16px; font-weight: 700; fill: #fff; opacity: 0; transition: opacity 400ms ease; pointer-events: none; }
+.shell .tg .tg-pw { font-size: min(calc(17px / var(--k, 1)), 28px); }
+.tg-capital .tg-pw { opacity: 1; transition-delay: 500ms; }
+.tg-pcap { font-size: 21px; fill: var(--ink); font-weight: 700; opacity: 0; transition: opacity 400ms ease; }
+.shell .tg .tg-pcap { font-size: min(calc(21px / var(--k, 1)), 34px); }
+.tg-capital .tg-pcap { opacity: 1; transition-delay: 3700ms; }
+
+.tg.no-anim, .tg.no-anim * { transition: none !important; animation: none !important; }
+
+/* Capital, last press: the full capital matrix [0 G'; G'^T 0] over the whole card. --s is one cell; papers take 3 cells,
+   each role block 9. With .play: G' moves in from the condensed matrix (TodayGraph, FLIP), the labels and zero blocks
+   appear, then a copy of G' folds across the main diagonal (a 180° turn about the diagonal = the transpose) and G'^T
+   shows up where it lands. */
+.tg { --s: max(9px, min(calc((100vh - 340px) / 32), calc((100vw - 300px) / 36))); }
+.tg.tg-full { min-height: calc(var(--s) * 30 + 110px); }
+.tg.tg-full .tg-panel, .tg.tg-split.tg-full .tg-mxwrap { opacity: 0; pointer-events: none; transition: opacity 300ms ease; }
+.tg-fullwrap { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; }
+.tgf { padding: 10px 14px 14px; }
+.tgf .fig-title { font-size: clamp(12px, 0.9vw, 18px); }
+.tgf-frame { position: relative; margin: 14px 0 0 calc(var(--s) * 3.4); padding-top: calc(var(--s) * 1.3);
+  width: calc(var(--s) * var(--N)); height: calc(var(--s) * var(--N)); box-sizing: content-box; }
+.tgf-cl, .tgf-rl { position: absolute; font-size: max(9px, calc(var(--s) * 0.48)); font-weight: 600; color: var(--muted); }
+.tgf-cl { left: 0; top: 0; width: 100%; height: calc(var(--s) * 1.1); }
+.tgf-rl { left: calc(var(--s) * -3.3); top: calc(var(--s) * 1.3); width: calc(var(--s) * 3.1); height: calc(var(--s) * var(--N)); }
+.tgf-bl { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px; white-space: nowrap; overflow: hidden; }
+.tgf-cl .tgf-bl { top: 0; height: 100%; }
+.tgf-rl .tgf-bl { left: 0; width: 100%; flex-direction: column; }
+.tgf-rl .tgf-bl b { height: var(--s); display: flex; align-items: center; color: var(--ink); font-weight: 600; }
+.tgf-bl.role-author { background: var(--role-author-tint); color: var(--role-author); }
+.tgf-bl.role-reviewer { background: var(--role-reviewer-tint); color: var(--role-reviewer); }
+.tgf-bl.role-replicator { background: var(--role-replicator-tint); color: var(--role-replicator); }
+.tgf-grid { position: absolute; left: 0; top: calc(var(--s) * 1.3); width: calc(var(--s) * var(--N)); height: calc(var(--s) * var(--N)); perspective: 2200px; }
+.tgf-zero { position: absolute; box-sizing: border-box; border: 1px solid var(--rule, #e3e7ee); border-radius: 6px; background: #f6f8fb;
+  display: flex; align-items: center; justify-content: center; color: #b4bccb; font-weight: 600; font-size: max(10px, calc(var(--s) * 0.7)); }
+.tgf-blk { position: absolute; display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-auto-rows: 1fr; gap: 1px;
+  box-sizing: border-box; padding: 1px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+.tgf-c { display: flex; align-items: center; justify-content: center; border-radius: 3px; background: #f1f4f8; color: var(--ink);
+  font-style: normal; font-weight: 700; font-size: max(7px, calc(var(--s) * 0.36)); letter-spacing: -0.02em; overflow: hidden; }
+.tgf-c.on { background: color-mix(in srgb, var(--rc) calc(var(--a) * 100%), #fff); }
+.tgf-c.role-author { --rc: var(--role-author); } .tgf-c.role-reviewer { --rc: var(--role-reviewer); } .tgf-c.role-replicator { --rc: var(--role-replicator); }
+.tgf-tag { position: absolute; right: calc(var(--s) * -0.2); top: calc(var(--s) * -1.25); padding: 0 0.4em; border-radius: 5px; background: var(--ink); color: #fff;
+  font-weight: 700; font-size: max(10px, calc(var(--s) * 0.55)); line-height: 1.5; }
+.tgf-gt .tgf-tag { top: auto; right: auto; left: calc(100% + 6px); bottom: 0; }
+.tgf-ghost { opacity: 0; pointer-events: none; transform-origin: calc(var(--s) * -3) 0; backface-visibility: visible; }
+
+.tgf.play .tgf-cl, .tgf.play .tgf-rl { animation: tgf-in 450ms ease 600ms both; }
+.tgf.play .tgf-zero { animation: tgf-in 450ms ease 950ms both; }
+.tgf.play .tgf-g .tgf-tag { animation: tgf-in 300ms ease 900ms both; }
+.tgf.play .tgf-ghost { animation: tgf-fold 1500ms ease-in-out 1500ms both; }
+.tgf.play .tgf-gt { animation: tgf-in 400ms ease 2750ms both; }
+@keyframes tgf-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tgf-fold {
+  0% { opacity: 0; transform: none; }
+  6% { opacity: 0.95; transform: none; }
+  86% { opacity: 0.95; transform: rotate3d(1, 1, 0, 180deg); }
+  100% { opacity: 0; transform: rotate3d(1, 1, 0, 180deg); }
+}
