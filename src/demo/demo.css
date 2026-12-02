@@ -37,7 +37,7 @@
 .demo-stage { flex: 1; min-height: 0; }
 .demo-foot { margin-top: 8px; font-size: 11px; color: var(--muted); }
 .demo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.demo-pair .network-stage { height: min(60vh, 560px); }
+.demo-pair .network-stage { height: min(calc(60 * var(--vh)), 560px); }
 
 /* Concept */
 @keyframes pop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
@@ -95,7 +95,7 @@
 .prod-note { margin: 22px 0 0; font-size: 16px; line-height: 1.5; max-width: 900px; }
 
 /* Two-step capital heatmap */
-.twostep-wrap { position: relative; height: min(60vh, 560px); }
+.twostep-wrap { position: relative; height: min(calc(60 * var(--vh)), 560px); }
 .twostep-wrap canvas { width: 100%; height: 100%; display: block; }
 .ring-btn { margin-left: auto; font: inherit; font-weight: 700; padding: 6px 14px; border: 1px solid #c9a400; background: var(--sheet); color: var(--ink); cursor: pointer; }
 .ring-btn.on { background: #fff3b0; }
@@ -251,7 +251,7 @@
 .shares-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .shares-pair .shares-matrix { overflow-x: auto; }
 .shares-pair .sm-table th, .shares-pair .sm-table td { padding: 7px 9px; min-width: 48px; font-size: 14px; }
-.shares-graph svg { width: 100%; height: auto; max-height: 62vh; margin-top: 8px; }
+.shares-graph svg { width: 100%; height: auto; max-height: calc(62 * var(--vh)); margin-top: 8px; }
 .sg-head { font-size: 12px; fill: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 .sg-label { font-size: 13px; fill: var(--ink); }
 .sg-edge { fill: none; stroke: var(--track, #b9b6ad); opacity: 0.5; stroke-linecap: round; animation: sg-in 500ms ease both; }
@@ -274,7 +274,7 @@
 .graph-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; min-height: 0; }
 .graph-step.with-matrix .graph-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
 .gscene { border: 1px solid var(--rule); border-radius: 16px; padding: 8px 8px 10px; background: #fff; }
-.gscene svg { width: 100%; height: auto; max-height: 62vh; display: block; }
+.gscene svg { width: 100%; height: auto; max-height: calc(62 * var(--vh)); display: block; }
 .gs-cite { stroke: var(--ink); fill: none; transition: stroke-width 700ms ease, opacity 700ms ease; }
 .gs-headpath { fill: var(--ink); opacity: 0.7; }
 .gs-wlabel { font-size: 13px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
@@ -325,7 +325,7 @@
 
 /* ───────────── Concept: one idea per step, driven by the clicker ─────────────
    Sized in em off one base that grows with the screen, so the page reads on a projector or a laptop alike. 1em here is what 15px was at the original size. */
-.cs { display: flex; flex-direction: column; gap: 0.8em; min-height: 100%; font-size: clamp(15px, min(2.5vh, 1.55vw), 32px); }
+.cs { display: flex; flex-direction: column; gap: 0.8em; min-height: 100%; font-size: clamp(15px, min(2.5 * var(--vh), 1.55 * var(--vw)), 32px); }
 .cs .pages { gap: 0.9em; }
 /* From Weighting on, a card sits under the pages: stretch the pages so the page reaches the bottom of the stage. */
 .cs.cs-fill .pages { flex: 1; }

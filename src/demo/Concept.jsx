@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useRef, useState } from "react";
 import { citingWeight, sharesFromDays } from "./shareMath";
 import { CITING_EXAMPLES, presetFor } from "./sections";
@@ -211,7 +212,7 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
         </button>
       </div>
 
-      {ghost ? <div className="ghost ghost-paper" style={{ left: ghost.x, top: ghost.y }}>{ghost.label}</div> : null}
+      {ghost ? createPortal(<div className="ghost ghost-paper" style={{ left: ghost.x, top: ghost.y }}>{ghost.label}</div>, document.body) : null}
     </section>
   );
 }

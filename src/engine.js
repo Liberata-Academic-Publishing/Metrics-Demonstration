@@ -1255,6 +1255,9 @@ function computeMetrics(corpus, view) {
   const everyone = [...Array(N).keys()];
   const fmpReviewer = [];
   const fmpReplicator = [];
+  // The same price in shares: the average fraction of a paper's credit held by its reviewers (replicators), per paper of the field.
+  const fmpShareReviewer = [];
+  const fmpShareReplicator = [];
   const premiumReviewer = [];
   const premiumReplicator = [];
   activeTopics.forEach((topic) => {
@@ -1264,6 +1267,9 @@ function computeMetrics(corpus, view) {
     const replicatorPrice = sumRole("replicator", inField, everyone) / count;
     fmpReviewer.push(reviewerPrice);
     fmpReplicator.push(replicatorPrice);
+    const shareOf = (role) => inField.reduce((t, i) => t + corpus.shares[i].reduce((a, r) => a + (r.role === role ? r.share : 0), 0), 0) / count;
+    fmpShareReviewer.push(shareOf("reviewer"));
+    fmpShareReplicator.push(shareOf("replicator"));
     const authored = inField.filter((paperIndex) => (
       corpus.shares[paperIndex].some((share) => wrotePaper(share) && subsetSet.has(share.person))
     ));
@@ -1673,6 +1679,7 @@ function computeMetrics(corpus, view) {
       impact_of_quality_control: metric(qualityImpact),
       charts: {
         fmp: { labels: activeTopics, reviewer: fmpReviewer, replicator: fmpReplicator },
+        fmp_share: { labels: activeTopics, reviewer: fmpShareReviewer, replicator: fmpShareReplicator },
         premium: { labels: activeTopics, reviewer: premiumReviewer, replicator: premiumReplicator },
         // One value per paper behind each average, for the demo's distribution cards.
         dist: {

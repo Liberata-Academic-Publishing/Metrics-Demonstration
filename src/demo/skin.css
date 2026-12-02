@@ -233,7 +233,7 @@
 .vcard figcaption { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .vnote { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .vnote b { color: var(--ink); }
-.vsvg { width: 100%; height: auto; max-height: 46vh; display: block; }
+.vsvg { width: 100%; height: auto; max-height: calc(46 * var(--vh)); display: block; }
 .vsvg .grid { stroke: var(--grid); stroke-width: 1; }
 .vsvg .tick { font-size: 15px; fill: var(--muted); } .vsvg .tick.bold { fill: var(--ink); font-weight: 600; }
 .vsvg .equal { stroke: var(--track); stroke-dasharray: 4 4; }
@@ -372,11 +372,11 @@
 .tsr-scree { padding: 10px 14px 12px; }
 .tsr-scree .scree { width: 100%; max-width: 230px; margin-top: 6px; }
 .tsn { padding: 10px 12px 12px; }
-.tsn svg { width: 100%; height: auto; max-height: calc(100vh - 360px); display: block; }
+.tsn svg { width: 100%; height: auto; max-height: calc(100 * var(--vh) - 360px); display: block; }
 .tsn-label { font: 700 11px Figtree, Helvetica, sans-serif; fill: #c2571a; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .tsn-num { font: 700 11px Figtree, Helvetica, sans-serif; fill: #fff; text-anchor: middle; }
 .tsn-note { margin-top: 6px; }
-.graph-step.with-cluster .twostep-wrap { height: clamp(320px, calc(100vh - 340px), 540px); }
+.graph-step.with-cluster .twostep-wrap { height: clamp(320px, calc(100 * var(--vh) - 340px), 540px); }
 .graph-step.with-cluster .twostep figcaption { flex-wrap: wrap; row-gap: 6px; }
 .graph-step.with-cluster .twostep { overflow: hidden; }
 
@@ -415,4 +415,252 @@
 .cmp-key.ring { background: #fff3b0; color: #7a5f00; }
 .cmp-key.lab { background: #d6f2e5; color: #11694a; }
 .cmp-hint { margin: 5px 0 0; font-size: 12.5px; color: var(--navy); font-weight: 600; }
-.graph-step.with-cluster .twostep-wrap { height: clamp(280px, calc(100vh - 470px), 470px); }
+.graph-step.with-cluster .twostep-wrap { height: clamp(280px, calc(100 * var(--vh) - 470px), 470px); }
+
+/* ───────────── Readability pass: Market and Portfolio ─────────────
+   Nothing under 15px, no kicker/subtitle lines, cards in a row are the same height, the unit of every price is a big banner. */
+.vgrid { align-items: stretch; }
+.vgrid > * { min-width: 0; }
+.vgrid > .vslot { display: flex; flex-direction: column; gap: 8px; }
+.vslot > .vcard { flex: 1; }
+.vcard { display: flex; flex-direction: column; height: 100%; padding: 16px 22px 14px; }
+.vcard .fig-kicker, .vcard .fig-note { display: none; }
+.vcard figcaption { margin-bottom: 8px; }
+.vcard .fig-title { font-size: 22px; font-weight: 600; line-height: 1.25; }
+.vcard .vnote, .vgrid .vnote, .dist .vnote { font-size: 16px; line-height: 1.45; color: var(--ink); margin: auto 0 0; padding-top: 12px; }
+.vlegend, .vlegend.big, .vcard.big .vlegend { font-size: 16px; color: var(--ink); gap: 6px 20px; }
+.vlegend li { color: var(--ink); }
+.kpi-label, .kpi-text { font-size: 16px; }
+.vsvg { max-height: none; }
+.vsvg .tick, .dist-svg .tick { font-size: 15px; }
+.vsvg .tick.bold { font-size: 15px; font-weight: 600; }
+.vplot { width: 100%; min-width: 0; }
+.vplot svg { display: block; width: 100%; height: auto; }
+.dist .dist-body { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr); }
+.dist-plot { min-width: 0; }
+.dist-svg .dist-tag { font-size: 16px; }
+.dist-legend { font-size: 15px; margin: 0 4px; }
+.dist .dist-num .kpi-value { font-size: 36px; }
+
+.unit-banner { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin: -16px -22px 14px; padding: 12px 22px; border-radius: 16px 16px 0 0; color: #fff; }
+.unit-banner b { font-size: 26px; font-weight: 700; letter-spacing: 0.06em; }
+.unit-banner span { font-size: 20px; font-weight: 500; }
+.unit-banner.capital { background: #3b4cc0; }
+.unit-banner.share { background: #b36b00; }
+.vcard.unit-capital { border-color: #3b4cc0; }
+.vcard.unit-share { border-color: #b36b00; }
+
+.vcard.big .fig-title { font-size: 24px; }
+.vcard.big .pairbars { gap: 14px; }
+.vcard.big .pb-row { grid-template-columns: 92px minmax(0, 1fr); }
+.vcard.big .pb-name { font-size: 19px; font-weight: 600; }
+.vcard.big .pb-bars { gap: 5px; }
+.vcard.big .pb-track { height: 30px; gap: 10px; }
+.vcard.big .pb-bar { border-radius: 6px; }
+.vcard.big .pb-track em { font-size: 18px; }
+.rb-name, .fb-row, .rb-seg { font-size: 18px; }
+.vpage-tag { font-size: 16px; }
+.vpage-tag span { width: 26px; height: 26px; font-size: 14px; }
+
+/* Side panels: the same minimum text size as the plots */
+.explorer.demo .measures .metric-name, .explorer.demo .measures .metric-num, .explorer.demo .measures .tab { font-size: 15px; }
+.explorer.demo .measures .metric-help, .explorer.demo .measures p, .explorer.demo .sidebar p, .explorer.demo .sidebar .rail-note { font-size: 15px; }
+.explorer.demo .sidebar label, .explorer.demo .sidebar select, .explorer.demo .sidebar input, .explorer.demo .sidebar span { font-size: 15px; }
+
+/* ───────────── The demo keeps its own layout at every width ─────────────
+   The Explorer's responsive rules (<=1180px stack the panels, <=860px let the page scroll) must not reshape the demo:
+   panels are shown or hidden by DemoApp (--side-width / --metrics-width), the page itself never scrolls. */
+:root[data-skin="scriptura"], :root[data-skin="scriptura"] body, :root[data-skin="scriptura"] #root { height: 100%; overflow: hidden; }
+.shell .shell-main > .explorer.demo {
+  display: grid; flex-direction: initial; height: auto;
+  grid-template-columns: var(--side-width, 0px) 0 minmax(0, 1fr) 0 var(--metrics-width, 0px);
+  grid-template-areas: "side splitL main splitR metrics";
+}
+.shell .explorer.demo.side-closed .sidebar,
+.shell .explorer.demo.metrics-closed .measures { visibility: hidden; overflow: hidden; padding: 0; border: 0; }
+.shell .explorer.demo .sidebar { height: 100%; overflow: auto; }
+.shell .explorer.demo .measures { height: 100%; max-height: none; }
+.shell .explorer.demo > main { height: 100%; overflow: auto; }
+
+/* Minimum text size for small UI bits */
+:root[data-skin="scriptura"] .prod-pub, :root[data-skin="scriptura"] .prod-ext, :root[data-skin="scriptura"] .prod-ext strong { font-size: 15px; }
+:root[data-skin="scriptura"] .banner .demo-steps button, :root[data-skin="scriptura"] .prod .seg button, .seg button { font-size: 15px; }
+.explorer.demo label output, .explorer.demo .sidebar output { font-size: 15px; }
+
+:root[data-skin="scriptura"] .banner p, :root[data-skin="scriptura"] .banner-text p { font-size: 16px; }
+.vpage-tag span { font-size: 15px; }
+.explorer.demo .measures .metric-detail, .explorer.demo .measures .metric-detail *, .explorer.demo .measures .metric-readout { font-size: 15px; }
+.explorer.demo .sidebar legend, .explorer.demo .sidebar h3, .explorer.demo .sidebar h4 { font-size: 15px; }
+:root[data-skin="scriptura"] .prod-head p, :root[data-skin="scriptura"] .prod-note, :root[data-skin="scriptura"] .prod-note strong, .prod p { font-size: 16px; }
+.explorer.demo .sidebar p { margin-bottom: 14px; }
+
+/* ───────────── Readability pass: Graphs and Concept ───────────── */
+/* Graph scene and network text keep a real pixel size (--k = screen px per viewBox unit, set by DemoApp), capped so it cannot swallow a node. */
+.shell .gscene .gs-name, .shell .gscene .gs-val, .shell .gscene .gs-plabel, .shell .gscene .gs-wlabel { font-size: min(calc(14px / var(--k, 1)), 24px); }
+.shell .gscene .gs-pval { font-size: min(calc(13px / var(--k, 1)), 18px); }
+.shell .tsn .tsn-label, .shell .tsn .tsn-num { font-size: min(calc(14px / var(--k, 1)), 24px); }
+.shell .scree .scree-label { font-size: min(calc(14px / var(--k, 1)), 24px); }
+.shell .gs-legend, .shell .gs-legend button, .shell .gs-note { font-size: 15px; }
+.shell .graph-cap { font-size: 16px; }
+.shell .graph-cap .tag { font-size: 14px; }
+.shell .graph-step .fig-kicker { display: none; }
+.shell .graph-step .fig-title { font-size: 17px; }
+.shell .nmatrix th, .shell .nmatrix td, .shell .nmatrix .names th, .shell .nmatrix .blk, .shell .nmatrix td.nm-cell { font-size: 13px; }
+.shell .nmatrix tbody th { font-size: 15px; }
+.shell .nmatrix td.sum, .shell .nmatrix th.sum { font-size: 14px; }
+.shell .nmatrix td.nm-cell { width: 28px; min-width: 28px; }
+.shell .tsr th, .shell .tsr td, .shell .tsr .blk, .shell .tsr-a, .shell .tsr td.tsr-cell, .shell .tsr .names th { font-size: 12.5px; }
+.shell .tsr.compact th { font-size: 11.5px; }
+.shell .twostep-note, .shell .tsn-note, .shell .tsr .vnote, .shell .recipe-head, .shell .recipe-terms, .shell .recipe-chips button, .shell .recipe-terms .term { font-size: 15px; }
+.shell .recipe-terms b { font-size: 15px; }
+.shell .cmp-label, .shell .cmp-key, .shell .cmp-hint, .shell .cmp-read, .shell .cmp-switch, .shell .seg button { font-size: 15px; }
+.shell .cs { font-size: clamp(16px, min(2.5 * var(--vh), 1.55 * var(--vw)), 32px); }
+.shell .cs .tag, .shell .cs .journal, .shell .cs-colhead, .shell .cs-pos, .shell .cs-cite, .shell .cs-example small, .shell .cs-tray .card-text small, .shell .cs .sheet-actions .build { font-size: 0.92em; }
+.shell .cs-num, .shell .cs-note, .shell .cs-card h3, .shell .cs-card p, .shell .cs-example b, .shell .cs-hint { font-size: 0.95em; }
+.shell .nmatrix th, .shell .nmatrix td, .shell .nmatrix .names th, .shell .nmatrix .blk, .shell .nmatrix td.nm-cell { font-size: 13.5px; }
+.shell .nmatrix td.nm-cell { width: 26px; min-width: 26px; }
+.shell .tsr th, .shell .tsr td, .shell .tsr .blk, .shell .tsr-a, .shell .tsr td.tsr-cell, .shell .tsr .names th { font-size: 13px; }
+.shell .tsr.compact th { font-size: 12px; }
+/* Productivity card: rows and the toggle wrap instead of running past the card on narrow screens */
+.shell .prod-head { flex-wrap: wrap; gap: 10px 24px; }
+.shell .prod .seg { flex-wrap: wrap; max-width: 100%; }
+.shell .prod-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.shell .prod-name { flex: 0 0 76px; }
+.shell .prod-track { flex: 1 1 150px; min-width: 110px; }
+.shell .prod-val { flex: 0 0 64px; }
+.shell .prod-pub, .shell .prod-ext { flex: 0 1 auto; }
+
+/* ───────────── Outlook: four points, one per arrow press, each with a visual ───────────── */
+.shell .outlook { max-width: 1320px; margin: 0 auto; padding: 22px 8px 8px; }
+.shell .ol-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.shell .ol-item { display: flex; align-items: center; gap: 24px; padding: 20px 28px; border: 1px solid var(--rule); border-radius: 18px; background: #fff; transition: border-color 400ms ease, box-shadow 400ms ease; }
+.shell .ol-num, .shell .ol-text { transition: opacity 400ms ease; }
+.shell .ol-item:not(.now) .ol-num, .shell .ol-item:not(.now) .ol-text { opacity: 0.6; }
+.shell .ol-item.now { border-color: #b9dbff; box-shadow: 0 6px 22px rgba(13, 27, 84, 0.1); animation: ol-pop 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.shell .ol-item.handoff.now { background: linear-gradient(100deg, #0a164a, #0e2279 60%, #112ea8); border-color: transparent; }
+.shell .ol-item.handoff.now h3, .shell .ol-item.handoff.now p { color: #fff; }
+.shell .ol-item.handoff.now .ol-num { background: #fff; color: var(--navy); }
+.shell .ol-num { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 26px; font-weight: 600; }
+.shell .ol-text { flex: 1 1 auto; min-width: 0; }
+.shell .ol-item h3 { margin: 0 0 6px; font-size: 28px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.shell .ol-item p { margin: 0; font-size: 21px; line-height: 1.45; color: var(--ink); }
+.shell .ol-visual { flex: none; display: grid; place-items: center; min-width: 240px; }
+@keyframes ol-pop { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .shell .ol-item.now { animation: none; } }
+
+.shell .ol-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); }
+.shell .ol-qr img { width: clamp(150px, calc(21 * var(--vh)), 230px); height: auto; border: 1px solid var(--rule); border-radius: 12px; padding: 8px; background: #fff; display: block; }
+.shell .ol-qr b { font-size: 18px; font-weight: 600; }
+.shell .ol-qr span { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shell .ol-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px 30px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #0e2279, #1384ff); box-shadow: 0 8px 20px rgba(19, 132, 255, 0.28); text-align: center; }
+.shell .ol-badge b { font-size: 56px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; }
+.shell .ol-badge span { font-size: 16px; font-weight: 500; max-width: 200px; line-height: 1.25; }
+.shell .ol-chips { display: flex; gap: 16px; }
+.shell .ol-chips > div { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 12px 6px; border-radius: 16px; background: #f1f4ff; color: #3b4cc0; }
+.shell .ol-chips svg { width: 46px; height: 46px; }
+.shell .ol-chips span { font-size: 16px; font-weight: 600; color: var(--ink); text-align: center; }
+.shell .ol-handoff { display: flex; align-items: center; gap: 18px; }
+.shell .ol-arrow { width: 78px; height: 30px; color: #fff; }
+.shell .ol-wordmark { display: grid; place-items: center; padding: 14px 24px; border-radius: 16px; background: #fff; }
+.shell .ol-wordmark img { height: 34px; width: auto; display: block; }
+@media (max-height: 960px) {
+  .shell .outlook { padding-top: 8px; }
+  .shell .ol-list { gap: 10px; }
+  .shell .ol-item { padding: 12px 22px; gap: 18px; }
+  .shell .ol-num { width: 42px; height: 42px; font-size: 21px; }
+  .shell .ol-item h3 { font-size: 23px; margin-bottom: 3px; }
+  .shell .ol-item p { font-size: 17.5px; line-height: 1.35; }
+  .shell .ol-visual { min-width: 210px; }
+  .shell .ol-badge { padding: 10px 22px; } .shell .ol-badge b { font-size: 42px; }
+  .shell .ol-chips > div { width: 88px; padding: 8px 4px; } .shell .ol-chips svg { width: 36px; height: 36px; }
+}
+@media (max-height: 960px) {
+  .shell .ol-qr img { width: 128px; padding: 5px; }
+  .shell .ol-qr { gap: 2px; }
+  .shell .ol-qr b { font-size: 16px; }
+  .shell .ol-qr span { font-size: 15px; }
+  .shell .ol-badge span { font-size: 15px; }
+  .shell .ol-chips span { font-size: 15px; }
+  .shell .ol-wordmark { padding: 10px 20px; } .shell .ol-wordmark img { height: 28px; }
+}
+@media (max-height: 760px) {
+  .shell .ol-list { gap: 8px; }
+  .shell .ol-item { padding: 8px 20px; }
+  .shell .ol-item h3 { font-size: 21px; margin-bottom: 2px; }
+  .shell .ol-item p { font-size: 17px; line-height: 1.3; }
+  .shell .ol-qr img { width: 118px; }
+  .shell .ol-badge { padding: 8px 20px; } .shell .ol-badge b { font-size: 36px; }
+}
+
+/* Distribution card: the average sits above the chart, the chart takes the full width and the spare height */
+.shell .dist .dist-body { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: 1; justify-content: center; }
+.shell .dist .dist-num { flex-direction: row; align-items: baseline; gap: 14px; }
+.shell .dist .dist-num .kpi-value { font-size: 44px; line-height: 1; }
+.shell .dist .dist-num .kpi-label { font-size: 17px; }
+.shell .dist-plot { width: 100%; }
+.shell .dist .dist-legend { margin: 2px 0 16px; padding: 0; }
+.shell .dist .dist-num { margin-top: 4px; }
+
+/* Fairness: same treatment as Market (banner for the unit, big type, no subtitles) */
+.unit-banner.rank { background: #0f7b6c; }
+.vcard.unit-rank { border-color: #0f7b6c; }
+.shell .prod { padding: 16px 22px 16px; display: flex; flex-direction: column; }
+.shell .prod .unit-banner { margin: -16px -22px 14px; }
+.shell .prod-head { align-items: center; margin-bottom: 14px; }
+.shell .prod-head h2 { font-size: 24px; font-weight: 600; color: var(--ink); margin: 0; }
+.shell .prod .seg button { font-size: 16px; padding: 7px 14px; color: var(--ink); }
+.shell .prod .seg button.on { color: var(--brand); }
+.shell .prod-bars { display: flex; flex-direction: column; gap: 12px; }
+.shell .prod-row { display: grid; grid-template-columns: 96px minmax(120px, 1fr) 84px minmax(230px, auto); gap: 6px 16px; align-items: center; }
+.shell .prod-name { font-size: 19px; font-weight: 600; flex: none; }
+.shell .prod-track { height: 30px; }
+.shell .prod-bar { border-radius: 6px; }
+.shell .prod-val { font-size: 21px; font-weight: 700; text-align: right; flex: none; }
+.shell .prod-meta { display: flex; flex-direction: column; gap: 2px; }
+.shell .prod-pub, .shell .prod-ext { font-size: 16px; color: var(--ink); }
+.shell .prod-ext strong { font-size: 18px; }
+.shell .prod-note { font-size: 17px; margin: 16px 0 0; max-width: none; }
+@media (max-width: 1500px) { .shell .prod-row { grid-template-columns: 84px minmax(100px, 1fr) 76px; } .shell .prod-meta { grid-column: 1 / -1; flex-direction: row; gap: 18px; padding-left: 100px; } }
+/* Roles rows: role colours and a label column wide enough for "Peer reviewers" */
+.shell .fb-bar.role-author { background: var(--role-author); }
+.shell .fb-bar.role-reviewer { background: var(--role-reviewer); }
+.shell .fb-bar.role-replicator { background: var(--role-replicator); }
+.shell .fb-row { grid-template-columns: 130px minmax(0, 1fr) 64px; }
+
+/* STI badge with the conference's own name and dates */
+.shell .ol-badge { text-decoration: none; gap: 4px; padding: 14px 26px; max-width: 330px; }
+.shell .ol-badge b { font-size: 44px; letter-spacing: 0.05em; }
+.shell .ol-badge em { font-style: normal; font-size: 24px; font-weight: 600; letter-spacing: 0.1em; opacity: 0.95; }
+.shell .ol-badge span { font-size: 16px; max-width: 290px; margin-top: 4px; }
+.shell .ol-badge small { font-size: 16px; font-weight: 600; margin-top: 2px; }
+@media (max-height: 960px) { .shell .ol-badge { padding: 8px 20px; } .shell .ol-badge b { font-size: 34px; } .shell .ol-badge em { font-size: 20px; } .shell .ol-badge span, .shell .ol-badge small { font-size: 15px; } }
+.shell .ol-badge b { font-size: 36px; white-space: nowrap; letter-spacing: 0.03em; }
+.shell .ol-badge b i { font-style: normal; font-weight: 500; opacity: 0.9; }
+.shell .ol-badge { padding: 12px 22px; max-width: 360px; }
+.shell .ol-badge span { margin-top: 2px; }
+@media (max-height: 960px) { .shell .ol-badge b { font-size: 30px; } .shell .ol-badge { padding: 8px 18px; } }
+.shell .prod-row { grid-template-columns: 96px minmax(120px, 1fr) 84px 340px; }
+.shell .prod-pub, .shell .prod-ext { white-space: nowrap; }
+.shell .prod-note, .shell .prod-note strong { color: var(--ink); }
+@media (max-width: 1500px) { .shell .prod-row { grid-template-columns: 84px minmax(100px, 1fr) 76px; } }
+:root[data-skin="scriptura"] .shell .prod .prod-note, :root[data-skin="scriptura"] .shell .prod .prod-note strong { color: var(--ink); }
+
+/* The cards of a step pop in when the step is reached */
+@keyframes vpop { from { opacity: 0.35; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+.shell .vpage.on .vcard, .shell .vpage.on .prod, .shell .vpage.on .kpi { animation: vpop 420ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .shell .vpage.on .vcard, .shell .vpage.on .prod, .shell .vpage.on .kpi { animation: none; } }
+
+/* Short screens (small laptops, browser zoom): tighter card chrome so a whole step stays on one screen */
+@media (max-height: 760px) {
+  .shell .unit-banner { padding: 7px 20px; margin-bottom: 8px; }
+  .shell .unit-banner b { font-size: 21px; } .shell .unit-banner span { font-size: 17px; }
+  .shell .vcard { padding-top: 12px; padding-bottom: 10px; }
+  .shell .unit-banner { margin-top: -12px; }
+  .shell .vcard .fig-title, .shell .vcard.big .fig-title { font-size: 20px; }
+  .shell .vcard.big .pb-track { height: 24px; } .shell .vcard.big .pairbars { gap: 8px; }
+  .shell .vcard .vnote, .shell .vgrid .vnote { font-size: 15px; padding-top: 6px; }
+  .shell .vcard.big .pb-name { font-size: 17px; } .shell .vcard.big .pb-track em { font-size: 16px; }
+  .shell .prod .unit-banner { margin-top: -16px; }
+  .shell .prod-track { height: 24px; } .shell .prod-bars { gap: 8px; }
+  .shell .kpi { padding: 8px 14px; } .shell .kpi-value { font-size: 26px; }
+}
