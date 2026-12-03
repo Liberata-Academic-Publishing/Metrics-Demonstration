@@ -45,7 +45,6 @@ const OUTLOOK = [
   ["Thank you", "Thanks to the algorithms team for demonstrating how an incentive-aligned marketplace can work in theory, and the new quantities and metrics that can be computed - you can find details in the preprint, soon to be submitted on MetRoR"],
   ["Presented", "Parts of this work has been presented in multiple conferences, most notably, the Science and Technology Indicators (STI) - one of the premiere conferences on scientometrics"],
   ["Still going", "The team continues to build simulations for testing incentives in academic publishing, discovering new metrics, and finding interesting usecases for the metrics"],
-  ["Next", "Next, we move on to the software team who will show us how all this theory can be operationalized with Liberata"],
 ];
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -68,32 +67,24 @@ function OutlookVisual({ i }) {
       </a>
     );
   }
-  if (i === 2) {
-    return (
-      <div className="ol-chips">
-        <div><svg viewBox="0 0 48 48" {...ICON}><path d="M6 40V8" /><path d="M6 40h36" /><path d="M10 32l9-10 8 6 13-16" /><circle cx="19" cy="22" r="2" /><circle cx="27" cy="28" r="2" /><circle cx="40" cy="12" r="2" /></svg><span>Simulations</span></div>
-        <div><svg viewBox="0 0 48 48" {...ICON}><path d="M8 34a16 16 0 1 1 32 0" /><path d="M24 34l8-12" /><circle cx="24" cy="34" r="2.5" /><path d="M8 34h4M36 34h4M24 18v3" /></svg><span>New metrics</span></div>
-        <div><svg viewBox="0 0 48 48" {...ICON}><path d="M17 33c-4-3-6-6-6-10a13 13 0 0 1 26 0c0 4-2 7-6 10v4H17z" /><path d="M18 42h12" /><path d="M21 28l3-5 3 5" /></svg><span>Use cases</span></div>
-      </div>
-    );
-  }
   return (
-    <div className="ol-handoff" aria-label="Next: the software team, Liberata">
-      <svg viewBox="0 0 64 24" {...ICON} className="ol-arrow"><path d="M2 12h56M48 3l10 9-10 9" /></svg>
-      <span className="ol-wordmark"><img src={wordmark} alt="Liberata" /></span>
+    <div className="ol-chips">
+      <div><svg viewBox="0 0 48 48" {...ICON}><path d="M6 40V8" /><path d="M6 40h36" /><path d="M10 32l9-10 8 6 13-16" /><circle cx="19" cy="22" r="2" /><circle cx="27" cy="28" r="2" /><circle cx="40" cy="12" r="2" /></svg><span>Simulations</span></div>
+      <div><svg viewBox="0 0 48 48" {...ICON}><path d="M8 34a16 16 0 1 1 32 0" /><path d="M24 34l8-12" /><circle cx="24" cy="34" r="2.5" /><path d="M8 34h4M36 34h4M24 18v3" /></svg><span>New metrics</span></div>
+      <div><svg viewBox="0 0 48 48" {...ICON}><path d="M17 33c-4-3-6-6-6-10a13 13 0 0 1 26 0c0 4-2 7-6 10v4H17z" /><path d="M18 42h12" /><path d="M21 28l3-5 3 5" /></svg><span>Use cases</span></div>
     </div>
   );
 }
 
 function Outlook({ step = 0 }) {
   const box = useRef(null);
-  // The newest point scrolls into view on screens too short to show all four.
+  // The newest point scrolls into view on screens too short to show all three.
   useEffect(() => { box.current?.querySelector(".ol-item.now")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [step]);
   return (
     <section className="outlook" aria-label="Outlook" ref={box}>
       <ol className="ol-list">
         {OUTLOOK.slice(0, step + 1).map(([head, body], i) => (
-          <li key={i} className={`ol-item${i === step ? " now" : ""}${i === 3 ? " handoff" : ""}`}>
+          <li key={i} className={`ol-item${i === step ? " now" : ""}`}>
             <span className="ol-num">{i + 1}</span>
             <div className="ol-text"><h3>{head}</h3><p>{body}</p></div>
             <div className="ol-visual"><OutlookVisual i={i} /></div>

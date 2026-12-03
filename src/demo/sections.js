@@ -5,7 +5,7 @@ export const SECTIONS = [
   { id: "graphs", label: "Graphs", presenter: "Hanlin", left: false, right: false, steps: ["Today", "Shares", "Capital", "Heat map"] },
   { id: "market", label: "Market", presenter: "Eva", left: false, right: true, rightTab: "market", steps: ["Prices", "Risk", "Roles"] },
   { id: "portfolio", label: "Portfolio", presenter: "Mandy", left: true, right: true, rightTab: "portfolio", steps: ["Fairness", "Per scholar", "Diversity", "Risk"] },
-  { id: "outlook", label: "Outlook", presenter: "Close", left: false, right: false, steps: ["Thanks", "Conferences", "Continuing", "Next"] },
+  { id: "outlook", label: "Outlook", presenter: "Close", left: false, right: false, steps: ["Thanks", "Conferences", "Continuing"] },
 ];
 
 export const sectionById = (id) => SECTIONS.find((s) => s.id === id) || SECTIONS[0];
