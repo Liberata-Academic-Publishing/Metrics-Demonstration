@@ -159,7 +159,6 @@
 :root[data-skin="scriptura"] .sg-paper.hero { fill: var(--soft); stroke: var(--brand); }
 :root[data-skin="scriptura"] .sg-person.hero { fill: var(--role-author); }
 
-
 /* ───────────── Shell: top flow bar + gradient banner (the platform's look, no side rail) ───────────── */
 :root[data-skin="scriptura"] body { overflow: hidden; }
 .shell { display: flex; flex-direction: column; height: 100%; background: #fff; }
@@ -530,67 +529,7 @@
 .shell .prod-val { flex: 0 0 64px; }
 .shell .prod-pub, .shell .prod-ext { flex: 0 1 auto; }
 
-/* ───────────── Outlook: four points, one per arrow press, each with a visual ───────────── */
-.shell .outlook { max-width: 1320px; margin: 0 auto; padding: 22px 8px 8px; }
-.shell .ol-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
-.shell .ol-item { display: flex; align-items: center; gap: 24px; padding: 20px 28px; border: 1px solid var(--rule); border-radius: 18px; background: #fff; transition: border-color 400ms ease, box-shadow 400ms ease; }
-.shell .ol-num, .shell .ol-text { transition: opacity 400ms ease; }
-.shell .ol-item:not(.now) .ol-num, .shell .ol-item:not(.now) .ol-text { opacity: 0.6; }
-.shell .ol-item.now { border-color: #b9dbff; box-shadow: 0 6px 22px rgba(13, 27, 84, 0.1); animation: ol-pop 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
-.shell .ol-item.handoff.now { background: linear-gradient(100deg, #0a164a, #0e2279 60%, #112ea8); border-color: transparent; }
-.shell .ol-item.handoff.now h3, .shell .ol-item.handoff.now p { color: #fff; }
-.shell .ol-item.handoff.now .ol-num { background: #fff; color: var(--navy); }
-.shell .ol-num { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 26px; font-weight: 600; }
-.shell .ol-text { flex: 1 1 auto; min-width: 0; }
-.shell .ol-item h3 { margin: 0 0 6px; font-size: 28px; font-weight: 600; line-height: 1.2; color: var(--ink); }
-.shell .ol-item p { margin: 0; font-size: 21px; line-height: 1.45; color: var(--ink); }
-.shell .ol-visual { flex: none; display: grid; place-items: center; min-width: 240px; }
 @keyframes ol-pop { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .shell .ol-item.now { animation: none; } }
-
-.shell .ol-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); }
-.shell .ol-qr img { width: clamp(150px, calc(21 * var(--vh)), 230px); height: auto; border: 1px solid var(--rule); border-radius: 12px; padding: 8px; background: #fff; display: block; }
-.shell .ol-qr b { font-size: 18px; font-weight: 600; }
-.shell .ol-qr span { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.shell .ol-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px 30px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #0e2279, #1384ff); box-shadow: 0 8px 20px rgba(19, 132, 255, 0.28); text-align: center; }
-.shell .ol-badge b { font-size: 56px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; }
-.shell .ol-badge span { font-size: 16px; font-weight: 500; max-width: 200px; line-height: 1.25; }
-.shell .ol-chips { display: flex; gap: 16px; }
-.shell .ol-chips > div { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 12px 6px; border-radius: 16px; background: #f1f4ff; color: #3b4cc0; }
-.shell .ol-chips svg { width: 46px; height: 46px; }
-.shell .ol-chips span { font-size: 16px; font-weight: 600; color: var(--ink); text-align: center; }
-.shell .ol-handoff { display: flex; align-items: center; gap: 18px; }
-.shell .ol-arrow { width: 78px; height: 30px; color: #fff; }
-.shell .ol-wordmark { display: grid; place-items: center; padding: 14px 24px; border-radius: 16px; background: #fff; }
-.shell .ol-wordmark img { height: 34px; width: auto; display: block; }
-@media (max-height: 960px) {
-  .shell .outlook { padding-top: 8px; }
-  .shell .ol-list { gap: 10px; }
-  .shell .ol-item { padding: 12px 22px; gap: 18px; }
-  .shell .ol-num { width: 42px; height: 42px; font-size: 21px; }
-  .shell .ol-item h3 { font-size: 23px; margin-bottom: 3px; }
-  .shell .ol-item p { font-size: 17.5px; line-height: 1.35; }
-  .shell .ol-visual { min-width: 210px; }
-  .shell .ol-badge { padding: 10px 22px; } .shell .ol-badge b { font-size: 42px; }
-  .shell .ol-chips > div { width: 88px; padding: 8px 4px; } .shell .ol-chips svg { width: 36px; height: 36px; }
-}
-@media (max-height: 960px) {
-  .shell .ol-qr img { width: 128px; padding: 5px; }
-  .shell .ol-qr { gap: 2px; }
-  .shell .ol-qr b { font-size: 16px; }
-  .shell .ol-qr span { font-size: 15px; }
-  .shell .ol-badge span { font-size: 15px; }
-  .shell .ol-chips span { font-size: 15px; }
-  .shell .ol-wordmark { padding: 10px 20px; } .shell .ol-wordmark img { height: 28px; }
-}
-@media (max-height: 760px) {
-  .shell .ol-list { gap: 8px; }
-  .shell .ol-item { padding: 8px 20px; }
-  .shell .ol-item h3 { font-size: 21px; margin-bottom: 2px; }
-  .shell .ol-item p { font-size: 17px; line-height: 1.3; }
-  .shell .ol-qr img { width: 118px; }
-  .shell .ol-badge { padding: 8px 20px; } .shell .ol-badge b { font-size: 36px; }
-}
 
 /* Distribution card: the average sits above the chart, the chart takes the full width and the spare height */
 .shell .dist .dist-body { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: 1; justify-content: center; }
@@ -628,17 +567,7 @@
 .shell .fb-row { grid-template-columns: 130px minmax(0, 1fr) 64px; }
 
 /* STI badge with the conference's own name and dates */
-.shell .ol-badge { text-decoration: none; gap: 4px; padding: 14px 26px; max-width: 330px; }
-.shell .ol-badge b { font-size: 44px; letter-spacing: 0.05em; }
-.shell .ol-badge em { font-style: normal; font-size: 24px; font-weight: 600; letter-spacing: 0.1em; opacity: 0.95; }
-.shell .ol-badge span { font-size: 16px; max-width: 290px; margin-top: 4px; }
-.shell .ol-badge small { font-size: 16px; font-weight: 600; margin-top: 2px; }
-@media (max-height: 960px) { .shell .ol-badge { padding: 8px 20px; } .shell .ol-badge b { font-size: 34px; } .shell .ol-badge em { font-size: 20px; } .shell .ol-badge span, .shell .ol-badge small { font-size: 15px; } }
-.shell .ol-badge b { font-size: 36px; white-space: nowrap; letter-spacing: 0.03em; }
-.shell .ol-badge b i { font-style: normal; font-weight: 500; opacity: 0.9; }
-.shell .ol-badge { padding: 12px 22px; max-width: 360px; }
-.shell .ol-badge span { margin-top: 2px; }
-@media (max-height: 960px) { .shell .ol-badge b { font-size: 30px; } .shell .ol-badge { padding: 8px 18px; } }
+
 .shell .prod-row { grid-template-columns: 96px minmax(120px, 1fr) 84px 340px; }
 .shell .prod-pub, .shell .prod-ext { white-space: nowrap; }
 .shell .prod-note, .shell .prod-note strong { color: var(--ink); }

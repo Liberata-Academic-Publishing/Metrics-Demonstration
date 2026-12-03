@@ -64,14 +64,6 @@
 .sm-w { background: var(--sidebar); }
 .sm-note { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 
-/* Outlook */
-.outlook { max-width: 900px; margin: 30px auto; }
-.outlook h2 { font-size: 30px; margin: 0 0 14px; color: var(--brand); }
-.outlook ol { font-size: 20px; line-height: 1.6; padding-left: 24px; }
-.outlook-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 26px; }
-.outlook-cols h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.outlook-cols p { margin: 0; font-size: 16px; }
-
 @media (prefers-reduced-motion: reduce) {
   .explorer.demo { transition: none; }
   .share, .cap { animation: none; }
