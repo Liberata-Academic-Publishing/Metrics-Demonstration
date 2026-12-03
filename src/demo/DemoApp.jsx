@@ -144,16 +144,16 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
   // The builder's paper becomes m1 in the live corpus.
   const hero = useMemo(() => {
     const authors = builder.contributors.filter((c) => c.days > 0);
-    const reviewerShare = builder.reviewer && builder.offered > 0.001 ? builder.offered : 0;
+    const reviewerShare = builder.reviewers > 0 && builder.offered > 0.001 ? builder.offered * builder.reviewers : 0;
     if (!authors.length) return { shares: [50, 30, 20], names: ["Author 1", "Author 2", "Author 3"], reviewerShare };
     return { shares: authors.map((c) => c.days), names: authors.map((c) => c.name), reviewerShare };
-  }, [builder.contributors, builder.reviewer, builder.offered]);
+  }, [builder.contributors, builder.reviewers, builder.offered]);
 
   const evalKey = JSON.stringify({ settings, hero });
   const [data, setData] = useState(() => evaluate({ ...BASE, hero }));
   const variantOn = variant.lab || variant.quiet;
   const variantData = useMemo(
-    () => (variantOn && sectionId === "graphs" && step === 4 ? evaluate({ ...settings, hero, lab: variant.lab, quiet: variant.quiet }) : null),
+    () => (variantOn && sectionId === "graphs" && step === 3 ? evaluate({ ...settings, hero, lab: variant.lab, quiet: variant.quiet }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [evalKey, variant.lab, variant.quiet, sectionId, step],
   );
@@ -341,7 +341,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
       <div className="splitter splitter-left" aria-hidden="true" />
       <main>
         <div className="demo-stage" key={`stage${runKey}`}>
-          {sectionId === "concept" ? <Concept step={step} citedBy={builder.citedBy} onCite={cite} onBuild={onBuild} /> : null}
+          {sectionId === "concept" ? <Concept step={step} builder={builder} setBuilder={setBuilder} onCite={cite} onBuild={onBuild} /> : null}
 
           {sectionId === "graphs" ? (
             <GraphsStage key={`graphs${runKey}`} data={data} step={step} noAnim={skipAnim} subRef={sub} locateRef={locateRef} heroRowRef={heroRowRef} variant={variant} onVariant={setVariant} variantData={variantData} />

@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useRef, useState } from "react";
-import { citingWeight, sharesFromDays } from "./shareMath";
-import { CITING_EXAMPLES, presetFor } from "./sections";
+import { citingWeight, GAME, sharesFromDays, tradeWindow } from "./shareMath";
+import { AUTHOR_POOL, CITING_EXAMPLES, MAX_DAYS, MAX_OFFER, MAX_REVIEWERS } from "./sections";
 
 // The Concept page follows the presenter's script one idea per step. The clicker (or the step buttons) moves it on;
 // the one thing the presenter does by hand is drag the citing paper onto the paper on the Citations step.
@@ -57,26 +57,43 @@ function SharePie({ slices, size = 200 }) {
   );
 }
 
-export default function Concept({ step, citedBy, onCite, onBuild }) {
+export default function Concept({ step, builder, setBuilder, onCite, onBuild }) {
   const sheetRef = useRef(null);
-  const paper = presetFor(step);
-  const authors = paper.contributors;
-  const offer = paper.reviewer ? paper.offered : 0;
+  const authors = builder.contributors;
+  const nRev = builder.reviewers;
+  const offered = builder.offered;
+  const revNames = Array.from({ length: nRev }, (_, i) => `Reviewer ${i + 1}`);
+  const offer = nRev * offered;
+  const patch = (partial) => setBuilder((b) => ({ ...b, ...partial }));
+  // Who is on the paper: the pool keeps Author 1..5 in order, so the byline order follows the numbers.
+  const toggleAuthor = (a) => setBuilder((b) => {
+    const on = b.contributors.some((c) => c.id === a.id);
+    if (on && b.contributors.length === 1) return b;
+    const next = on ? b.contributors.filter((c) => c.id !== a.id) : [...b.contributors, { ...a }];
+    return { ...b, contributors: AUTHOR_POOL.map((x) => next.find((c) => c.id === x.id)).filter(Boolean) };
+  });
+  const setDays = (id, days) => setBuilder((b) => ({ ...b, contributors: b.contributors.map((c) => (c.id === id ? { ...c, days } : c)) }));
+  const toggleReviewer = (i) => patch({ reviewers: nRev === i + 1 ? i : i + 1, auto: false });
   const baseShares = sharesFromDays(authors);
   const holders = [
-    ...authors.map((a, i) => ({ id: a.id, name: a.name, tone: `cs-s${i}`, share: baseShares[i].share * (1 - offer) })),
-    ...(paper.reviewer ? [{ id: "r1", name: "Reviewer 1", tone: "cs-sr", share: offer }] : []),
+    ...authors.map((a, i) => ({ id: a.id, name: a.name, tone: `cs-s${AUTHOR_POOL.findIndex((x) => x.id === a.id)}`, share: baseShares[i].share * (1 - offer) })),
+    ...revNames.map((name, i) => ({ id: `r${i + 1}`, name, tone: i === 0 ? "cs-sr" : "cs-sr2", share: offered })),
   ];
-  const maxDays = Math.max(...authors.map((a) => a.days));
   const showShares = step >= 2;
   const showCredit = step >= 3;
+  const names = authors.map((a) => a.name);
   // The papers dragged in so far. Each gives one academic credit split over its own reference list (Paper X cites only
   // this paper, so it gives a full 1.00), and each counts as one citation for every author today.
+  const citedBy = builder.citedBy;
   const citing = citedBy.map((name) => CITING_EXAMPLES.find((p) => p.name === name)).filter(Boolean);
   const cited = citing.length > 0;
   const count = citing.length;
   const received = citing.reduce((sum, p) => sum + citingWeight(p.refs), 0);
   const citers = joinNames(citing.map((p) => p.name));
+  // The deal (paper section 2.4): the reviewer's time must be worth less than the share offered, and the authors give at most what a careful review adds.
+  const totalDays = authors.reduce((sum, a) => sum + a.days, 0);
+  const [needs, gives] = tradeWindow({ ...GAME, authorWorkDays: Math.max(1, totalDays), reviewDays: builder.reviewDays });
+  const deal = offered > needs && offered < gives;
   // Papers to drag in: only Paper X, in a tray under the pages on Citations. Paper Y and Z are dragged from the
   // Weighting card's own tiles.
   const tray = step === 1 ? CITING_EXAMPLES.slice(0, 1).filter((p) => !citedBy.includes(p.name)) : [];
@@ -93,7 +110,14 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
         <article className="page page-today cs-today" aria-label="Today">
           <header className="page-head"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
           <h4 className="paper-title">A Study of Something Useful</h4>
-          <p className="byline">Author 1, Author 2 and Author 3</p>
+          <p className="byline">{joinNames(names)}</p>
+          <div className="cs-pick" role="group" aria-label="Authors on the paper">
+            <span>Authors</span>
+            {AUTHOR_POOL.map((a) => {
+              const on = authors.some((c) => c.id === a.id);
+              return <button key={a.id} type="button" className={`cs-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleAuthor(a)}>{a.name.replace("Author ", "A")}</button>;
+            })}
+          </div>
           <div className="cs-table">
           <div className="cs-item cs-colhead" aria-hidden="true">
             <span>Order</span><span /><span>Days of work</span><span /><span>{cited ? "Reward" : ""}</span>
@@ -103,7 +127,8 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
               <li key={a.id} className="cs-item">
                 <span className="cs-pos">{ORDINAL[i]}</span>
                 <span className="cs-name">{a.name}</span>
-                <span className="cs-days"><i style={{ width: `${(a.days / maxDays) * 100}%` }} /></span>
+                <input className="cs-range" type="range" min="1" max={MAX_DAYS} step="1" value={a.days} aria-label={`${a.name}: days of work`}
+                  style={{ "--p": `${(a.days / MAX_DAYS) * 100}%` }} onChange={(e) => setDays(a.id, Number(e.target.value))} />
                 <span className="cs-num">{a.days} days</span>
                 <span key={`n${count}`} className={`cs-cite${cited ? "" : " is-off"}`}>{count === 1 ? "1 citation" : `${count} citations`}</span>
               </li>
@@ -115,13 +140,19 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
               ? <>Cited by {citers}. <b>Every author gets the same reward: {count === 1 ? "one citation" : `${count} citations`}.</b></>
               : <>The byline keeps the order of the names. It does not record how much each author did.</>}
           </p>
-          {paper.reviewer ? <p className="cs-note cs-footnote cs-appear">Reviewer 1: <b>unpaid, and no reward.</b></p> : null}
+          {nRev ? <p className="cs-note cs-footnote cs-appear">{joinNames(revNames)}: <b>unpaid, and no reward.</b></p> : null}
         </article>
 
         {/* ───────── page 2: the same paper in Liberata ───────── */}
         <article className="page page-lib cs-lib" aria-label="Liberata">
           <header className="page-head"><span className="tag tag-lib">Liberata</span><span className="journal">the same paper</span></header>
           <h4 className="paper-title">A Study of Something Useful</h4>
+          <div className="cs-pick" role="group" aria-label="Reviewers on the paper">
+            <span>Reviewers</span>
+            {Array.from({ length: MAX_REVIEWERS }, (_, i) => (
+              <button key={i} type="button" className={`cs-chip${nRev > i ? " on" : ""}`} aria-pressed={nRev > i} onClick={() => toggleReviewer(i)}>{`R${i + 1}`}</button>
+            ))}
+          </div>
           {showShares ? (
             <>
               <div className="cs-split">
@@ -199,12 +230,30 @@ export default function Concept({ step, citedBy, onCite, onBuild }) {
       {step >= 5 ? (
         <section className="cs-card" aria-label="Peer review">
           <h3>Peer review</h3>
-          <div className="cs-offer">
-            <span className="cs-dot cs-dot-lg cs-sr" aria-hidden="true" />
-            <span className="cs-offer-text">Offer to Reviewer 1: <b>{pct(paper.offered)} of the paper</b></span>
-            <span className="cs-accepted">✓ Accepted</span>
-          </div>
-          <p>Each author gives up {pct(paper.offered)} of their own share, so the shares still add up to 100%. The same offer works for replication studies.</p>
+          {nRev ? (
+            <>
+              <div className="cs-offer">
+                <label className="cs-slider">
+                  <span>Offer to each reviewer: <b>{pct(offered)} of the paper</b></span>
+                  <input className="cs-range" type="range" min="0" max={MAX_OFFER * 100} step="0.5" value={offered * 100}
+                    style={{ "--p": `${(offered / MAX_OFFER) * 100}%` }} onChange={(e) => patch({ offered: Number(e.target.value) / 100 })} />
+                </label>
+                <label className="cs-slider">
+                  <span>Review effort: <b>{builder.reviewDays} day{builder.reviewDays === 1 ? "" : "s"}</b></span>
+                  <input className="cs-range" type="range" min="1" max="20" step="1" value={builder.reviewDays}
+                    style={{ "--p": `${((builder.reviewDays - 1) / 19) * 100}%` }} onChange={(e) => patch({ reviewDays: Number(e.target.value) })} />
+                </label>
+                {deal ? <span className="cs-accepted">✓ Accepted</span> : <span className="cs-accepted no">✗ No deal</span>}
+              </div>
+              <p>
+                {deal
+                  ? <>Each author gives up {pct(offered)} of their own share, so the shares still add up to 100%. The same offer works for replication studies.</>
+                  : offered <= needs
+                    ? <>Too little: a {builder.reviewDays}-day review of {totalDays} days of work is worth {pct(needs)}, so the reviewer says no.</>
+                    : <>Too much: authors give up to {pct(gives)}, the most a careful review is expected to add.</>}
+              </p>
+            </>
+          ) : <p>Add a reviewer (R1 or R2) on the Liberata page to offer a share.</p>}
         </section>
       ) : null}
 

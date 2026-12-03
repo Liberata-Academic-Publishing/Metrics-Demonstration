@@ -4,6 +4,7 @@ import TwoStepNetwork from "./TwoStepNetwork";
 import TodayGraph from "./TodayGraph";
 import { CapitalHeatmap, EigenChart } from "./ClusterPanels";
 import { spectralOrder } from "../engine";
+import { pairStats, reorder } from "./compareStats";
 
 /**
  * One line per step, and per press within a step. Steps 0-2 run on the small hand-made example (TodayGraph); step 3
@@ -21,6 +22,53 @@ const CAPTIONS = {
 
 // Presses within each step, and how many there are (the last index).
 const SUBS = { 0: 1, 1: 1, 2: 1, 3: 3 };
+
+// The same people in the same order, seen through different records. "two" is Liberata; the other two are what exists today.
+const COMPARE = {
+  two: { tab: "Two-step capital", directed: true },
+  cite: {
+    tab: "Citations (today)", directed: true,
+    kicker: "Today: citation network", title: "Who cites whom, clustered the same way",
+    colLabel: "Cited author (columns)", rowLabel: "Citing author (rows)",
+    note: "What today’s systems record: author-level citations. No reviewers and no shares, so a research group and a ring look alike.",
+    netTitle: "Citations as a network", netNote: "Dot = contributor, arrow = cites, thicker = more citations. Groups are this network’s own communities, found the same way.",
+    tip: (a, r, v) => ({ head: `${a} cites ${r}`, body: `${v} citing × cited author pairs` }),
+  },
+  coauth: {
+    tab: "Co-authorship (today)", directed: false,
+    kicker: "Today: co-authorship network", title: "Who writes together, clustered the same way",
+    colLabel: "Co-author (columns)", rowLabel: "Co-author (rows)",
+    note: "What today’s systems record: shared authorship. Reviewers never appear, and a person who only reviews has no link at all.",
+    netTitle: "Co-authorship as a network", netNote: "Dot = contributor, line = wrote a paper together, thicker = more papers. Groups are this network’s own communities, found the same way.",
+    tip: (a, r, v) => ({ head: `${a} & ${r}`, body: `${v} shared paper${v === 1 ? "" : "s"}` }),
+  },
+};
+
+const fx = (v) => (Number.isFinite(v) ? (v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 0 : 1)) : "∞");
+
+/** Tabs for the three networks, and the two engineered extras (an honest lab, a quiet ring) that make the comparison fair. */
+function CompareBar({ view, setView, variant, onVariant, ring, lab, hint }) {
+  const stat = (s) => `${s.linked}/${s.total} pairs linked · ${s.linked === 0 ? "no link" : s.lift < 0.1 ? "almost no weight" : `${fx(s.lift)}× the average pair`}`;
+  return (
+    <div className="cmp">
+      <div className="cmp-row">
+        <span className="cmp-label">Compare</span>
+        <span className="seg" role="tablist" aria-label="Network shown">
+          {Object.entries(COMPARE).map(([key, meta]) => (
+            <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? "on" : ""} onClick={() => setView(key)}>{meta.tab}</button>
+          ))}
+        </span>
+        <label className="cmp-switch"><input type="checkbox" checked={variant.lab} onChange={(e) => onVariant({ ...variant, lab: e.target.checked })} /> Add an honest lab</label>
+        <label className="cmp-switch"><input type="checkbox" checked={variant.quiet} onChange={(e) => onVariant({ ...variant, quiet: e.target.checked })} /> Quiet ring</label>
+      </div>
+      <p className="cmp-read">
+        <span className="cmp-line"><span className="cmp-key ring">Ring</span> {stat(ring)}</span>
+        {lab ? <span className="cmp-line"><span className="cmp-key lab">Honest lab</span> {stat(lab)}</span> : null}
+      </p>
+      {hint ? <p className="cmp-hint">{hint}</p> : null}
+    </div>
+  );
+}
 
 /**
  * The overall capital graph of the whole dataset: two contributors are linked by the capital they hold on the same papers,
@@ -47,8 +95,11 @@ function overallGraph(cm, ring) {
  *  3 Heat map (whole dataset): overall graph + capital heat map -> + Laplacian eigenvalues -> reviewer graph + shares
  *    two-step matrix -> the collusion ring marked on both.
  */
-export default function GraphsStage({ data, step, noAnim, subRef, locateRef }) {
+export default function GraphsStage({ data, step, noAnim, subRef, locateRef, variant = { lab: false, quiet: false }, onVariant = () => {}, variantData = null }) {
   const [sub, setSub] = useState(0);
+  // Collusion press: the ring in the two-step graph, or in what today's systems record (citations, co-authorship).
+  const [view, setView] = useState("two");
+  useEffect(() => { setView("two"); }, [step, sub]);
   // Today's counted/weighted toggle can also be clicked; it is the same thing as step 0's press.
   const [reweighed, setReweighed] = useState(false);
   const prevStep = useRef(null);
@@ -85,39 +136,55 @@ export default function GraphsStage({ data, step, noAnim, subRef, locateRef }) {
     return () => { subRef.current = null; };
   }, [subRef]);
 
-  const base = data?.twoStep;
-  const overall = useMemo(() => overallGraph(data?.capitalMatrix, data?.twoStep?.ring), [data]);
+  const collusion = step === 3 && sub === 3;
+  // The lab and the quiet ring change the corpus, so only the Collusion press runs on it; every other press stays on the demo corpus.
+  const cdata = collusion && (variant.lab || variant.quiet) && variantData ? variantData : data;
+  const base = cdata?.twoStep;
+  const overall = useMemo(() => overallGraph(cdata?.capitalMatrix, cdata?.twoStep?.ring), [cdata]);
   if (!data?.scene || !base) return null;
   const [tag, text] = CAPTIONS[step <= 2 ? step : `${step}.${sub}`] || CAPTIONS[0];
   const reviews = step === 3 && sub >= 2;
   const graph = reviews || !overall ? base : overall;
   const ring = step === 3 && sub >= 3;
   const onToday = (v) => { setReweighed(v); setSub(v ? 1 : 0); };
+  // Today's networks are clustered the same way as the two-step graph, each on its own data.
+  const meta = COMPARE[collusion ? view : "two"];
+  const shown = collusion && view !== "two" && cdata.compare
+    ? (() => { const g = cdata.compare.groups[view]; return { ...base, scholars: g.scholars, sizes: g.sizes, values: reorder(cdata.compare[view], g.scholars) }; })()
+    : graph;
+  const labIds = collusion ? cdata?.compare?.lab || [] : [];
+  const ringStat = collusion ? pairStats(shown.values, shown.scholars, base.ring || [], labIds.length ? [labIds] : []) : null;
+  const labStat = collusion && labIds.length ? pairStats(shown.values, shown.scholars, labIds, [base.ring || []]) : null;
+  const hint = !collusion ? "" : variant.quiet && view === "coauth" ? "The quiet ring never co-authors, so it is invisible here."
+    : labStat && view !== "two" ? "Ring and lab look alike in this view: it cannot see who reviewed whom."
+    : labStat ? "Only the ring is a block: the lab’s reviewers are outsiders." : "";
 
   return (
-    <div className={`graph-step${step >= 3 ? " with-net" : ""}`}>
+    <div className={`graph-step${step >= 3 ? " with-net" : ""}${collusion ? " with-cmp" : ""}`}>
       <p className="graph-cap"><span className="tag">{tag}</span>{text}</p>
+      {collusion ? <CompareBar view={view} setView={setView} variant={variant} onVariant={onVariant} ring={ringStat} lab={labStat} hint={hint} /> : null}
       <div className="graph-body">
         {step <= 2 ? (
           <TodayGraph key="today" stage={step} matrix={step === 2 || (step === 1 && sub >= 1)} full={step === 2 && sub >= 1}
             weighted={step > 0 || reweighed} onWeighted={onToday} noAnim={noAnim} locateRef={locateRef} />
         ) : null}
         {step >= 3 ? (
-          <div key={reviews ? "net-rev" : "net-all"} className="gfade">
-            <TwoStepNetwork twoStep={graph} showRing={ring} directed={reviews}
-              kicker={reviews ? "Two-step capital graph" : "Capital graph, whole dataset"}
-              title={reviews ? "Authors → their reviewers, coloured by community" : "Contributors linked by shared capital, coloured by community"}
-              note={reviews ? "Arrow = author → reviewer, thicker = more capital made together." : "Dot = contributor, line = capital on the same papers, thicker = more."} />
+          <div key={reviews ? `net-rev${view}` : "net-all"} className="gfade">
+            <TwoStepNetwork twoStep={shown} showRing={ring} labIds={labIds} directed={collusion ? meta.directed : reviews}
+              kicker={view !== "two" && collusion ? meta.kicker : reviews ? "Two-step capital graph" : "Capital graph, whole dataset"}
+              title={view !== "two" && collusion ? meta.netTitle : reviews ? "Authors → their reviewers, coloured by community" : "Contributors linked by shared capital, coloured by community"}
+              note={view !== "two" && collusion ? meta.netNote : reviews ? "Arrow = author → reviewer, thicker = more capital made together." : "Dot = contributor, line = capital on the same papers, thicker = more."} />
           </div>
         ) : null}
         {step === 3 && sub === 0 ? <div key="cap" className="gfade"><CapitalHeatmap matrix={data.capitalMatrix} graph={overall} /></div> : null}
         {step === 3 && sub === 1 ? <div key="eig" className="gfade"><EigenChart values={overall?.eigenvalues || base.eigenvalues} k={overall?.k ?? base.k} /></div> : null}
         {reviews ? (
-          <div key="hm" className="gfade">
-            <TwoStepHeatmap twoStep={base} showRing={ring} onRing={() => {}} ringButton={false} showScree={false}
-              kicker="Shares two-step capital matrix" title={ring ? "The collusion ring: a block of people reviewing each other" : "Authors × reviewers: capital each pair made together"}
-              colLabel="Reviewers (columns)" rowLabel="Authors (rows)"
-              note={ring
+          <div key={`hm${view}`} className="gfade">
+            <TwoStepHeatmap twoStep={shown} labMark={labIds} showRing={ring} onRing={() => {}} ringButton={false} showScree={false}
+              kicker={view !== "two" ? meta.kicker : "Shares two-step capital matrix"}
+              title={view !== "two" ? meta.title : ring ? "The collusion ring: a block of people reviewing each other" : "Authors × reviewers: capital each pair made together"}
+              colLabel={view !== "two" ? meta.colLabel : "Reviewers (columns)"} rowLabel={view !== "two" ? meta.rowLabel : "Authors (rows)"} cellTip={view !== "two" ? meta.tip : undefined}
+              note={view !== "two" ? meta.note : ring
                 ? "Dense, closed and repeated: the ring’s authors and reviewers pass capital back and forth. A flag to look into, not a verdict."
                 : "Cell = Σ over papers of (author’s share × w) × (reviewer’s share × w). It adds up across every paper the pair shared, so a dark block means the same people keep reviewing each other."} />
           </div>
