@@ -46,26 +46,37 @@ const COMPARE = {
 
 const fx = (v) => (Number.isFinite(v) ? (v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 0 : 1)) : "∞");
 
-/** Tabs for the three networks, and the two engineered extras (an honest lab, a quiet ring) that make the comparison fair. */
-function CompareBar({ view, setView, variant, onVariant, ring, lab, hint }) {
+/** Two drop-downs that sit at the right of the caption line: which record to draw, and which engineered extra to add. */
+function CompareControls({ view, setView, variant, onVariant }) {
+  const mode = variant.lab ? "lab" : variant.quiet ? "quiet" : "default";
+  return (
+    <span className="cmp-ctl">
+      <label className="cmp-pick"><span className="cmp-label">Graph</span>
+        <select value={view} onChange={(e) => setView(e.target.value)} aria-label="Kind of graph">
+          {Object.entries(COMPARE).map(([key, meta]) => <option key={key} value={key}>{meta.tab}</option>)}
+        </select>
+      </label>
+      <label className="cmp-pick"><span className="cmp-label">Case</span>
+        <select value={mode} onChange={(e) => onVariant({ lab: e.target.value === "lab", quiet: e.target.value === "quiet" })} aria-label="Ring case">
+          <option value="default">Default (planted ring)</option>
+          <option value="lab">Add an honest lab</option>
+          <option value="quiet">Quiet ring</option>
+        </select>
+      </label>
+    </span>
+  );
+}
+
+/** What the chosen view sees of the ring (and the lab): how many of its pairs are linked, and how heavily. */
+function CompareReadout({ ring, lab, hint }) {
   const stat = (s) => `${s.linked}/${s.total} pairs linked · ${s.linked === 0 ? "no link" : s.lift < 0.1 ? "almost no weight" : `${fx(s.lift)}× the average pair`}`;
   return (
     <div className="cmp">
-      <div className="cmp-row">
-        <span className="cmp-label">Compare</span>
-        <span className="seg" role="tablist" aria-label="Network shown">
-          {Object.entries(COMPARE).map(([key, meta]) => (
-            <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? "on" : ""} onClick={() => setView(key)}>{meta.tab}</button>
-          ))}
-        </span>
-        <label className="cmp-switch"><input type="checkbox" checked={variant.lab} onChange={(e) => onVariant({ ...variant, lab: e.target.checked })} /> Add an honest lab</label>
-        <label className="cmp-switch"><input type="checkbox" checked={variant.quiet} onChange={(e) => onVariant({ ...variant, quiet: e.target.checked })} /> Quiet ring</label>
-      </div>
       <p className="cmp-read">
         <span className="cmp-line"><span className="cmp-key ring">Ring</span> {stat(ring)}</span>
         {lab ? <span className="cmp-line"><span className="cmp-key lab">Honest lab</span> {stat(lab)}</span> : null}
+        {hint ? <span className="cmp-hint">{hint}</span> : null}
       </p>
-      {hint ? <p className="cmp-hint">{hint}</p> : null}
     </div>
   );
 }
@@ -161,8 +172,10 @@ export default function GraphsStage({ data, step, noAnim, subRef, locateRef, var
 
   return (
     <div className={`graph-step${step >= 3 ? " with-net" : ""}${collusion ? " with-cmp" : ""}`}>
-      <p className="graph-cap"><span className="tag">{tag}</span>{text}</p>
-      {collusion ? <CompareBar view={view} setView={setView} variant={variant} onVariant={onVariant} ring={ringStat} lab={labStat} hint={hint} /> : null}
+      <p className="graph-cap"><span className="tag">{tag}</span><span className="graph-cap-text">{text}</span>
+        {collusion ? <CompareControls view={view} setView={setView} variant={variant} onVariant={onVariant} /> : null}
+      </p>
+      {collusion ? <CompareReadout ring={ringStat} lab={labStat} hint={hint} /> : null}
       <div className="graph-body">
         {step <= 2 ? (
           <TodayGraph key="today" stage={step} matrix={step === 2 || (step === 1 && sub >= 1)} full={step === 2 && sub >= 1}
