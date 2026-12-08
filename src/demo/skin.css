@@ -623,5 +623,6 @@
 .shell .cs-range::-moz-range-thumb { width: 1em; height: 1em; border-radius: 50%; background: #fff; border: 3px solid var(--brand); }
 .shell .cs-today .cs-item > .cs-range { min-width: 0; }
 .shell .cs-offer { align-items: flex-end; gap: 0.8em 2em; }
+.shell .cs .byline-lib sup { font-size: 0.68em; font-weight: 700; color: var(--brand); margin-left: 2px; vertical-align: super; line-height: 0; }
 .shell .cs-slider { display: flex; flex-direction: column; gap: 0.1em; flex: 1 1 14em; min-width: 12em; font-size: 1.07em; }
 .shell .cs-accepted.no { background: #fdeaea; color: #b42318; }

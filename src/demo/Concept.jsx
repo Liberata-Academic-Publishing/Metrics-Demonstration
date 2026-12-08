@@ -147,6 +147,18 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
         <article className="page page-lib cs-lib" aria-label="Liberata">
           <header className="page-head"><span className="tag tag-lib">Liberata</span><span className="journal">the same paper</span></header>
           <h4 className="paper-title">A Study of Something Useful</h4>
+          {/* The Liberata byline: only the authors, each with their share as a superscript (as in the paper's own author line).
+              Reviewers hold shares too, but they are not on the byline. */}
+          {showShares ? (
+            <p className="byline byline-lib cs-appear" aria-label={`Byline with shares: ${holders.slice(0, authors.length).map((h) => `${h.name} ${pct(h.share)}`).join(", ")}`}>
+              {authors.map((a, i) => (
+                <span key={a.id}>
+                  {i > 0 ? (i === authors.length - 1 ? " and " : ", ") : ""}
+                  <span className="by-name">{a.name}<sup key={holders[i].share}>{pct(holders[i].share)}</sup></span>
+                </span>
+              ))}
+            </p>
+          ) : null}
           <div className="cs-pick" role="group" aria-label="Reviewers on the paper">
             <span>Reviewers</span>
             {Array.from({ length: MAX_REVIEWERS }, (_, i) => (
