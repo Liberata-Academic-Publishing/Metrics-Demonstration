@@ -105,19 +105,28 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
 
   return (
     <section className={`concept cs${step >= 4 ? " cs-fill" : ""}`} aria-label="Concept">
+      {/* Who is on the example paper: set up here, outside both systems, so neither page looks like it owns the choice. */}
+      <div className="cs-setup" role="group" aria-label="Set up the example paper">
+        <div className="cs-pick" role="group" aria-label="Authors on the paper">
+          <span>Authors</span>
+          {AUTHOR_POOL.map((a) => {
+            const on = authors.some((c) => c.id === a.id);
+            return <button key={a.id} type="button" className={`cs-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleAuthor(a)}>{a.name.replace("Author ", "A")}</button>;
+          })}
+        </div>
+        <div className="cs-pick" role="group" aria-label="Reviewers on the paper">
+          <span>Reviewers</span>
+          {Array.from({ length: MAX_REVIEWERS }, (_, i) => (
+            <button key={i} type="button" className={`cs-chip${nRev > i ? " on" : ""}`} aria-pressed={nRev > i} onClick={() => toggleReviewer(i)}>{`R${i + 1}`}</button>
+          ))}
+        </div>
+      </div>
       <div className={`pages${ghost ? " is-dropping" : ""}`} ref={sheetRef} data-sheet>
         {/* ───────── page 1: how it works today ───────── */}
         <article className="page page-today cs-today" aria-label="Today">
           <header className="page-head"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
           <h4 className="paper-title">A Study of Something Useful</h4>
           <p className="byline">{joinNames(names)}</p>
-          <div className="cs-pick" role="group" aria-label="Authors on the paper">
-            <span>Authors</span>
-            {AUTHOR_POOL.map((a) => {
-              const on = authors.some((c) => c.id === a.id);
-              return <button key={a.id} type="button" className={`cs-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleAuthor(a)}>{a.name.replace("Author ", "A")}</button>;
-            })}
-          </div>
           <div className="cs-table">
           <div className="cs-item cs-colhead" aria-hidden="true">
             <span>Order</span><span /><span>Days of work</span><span /><span>{cited ? "Reward" : ""}</span>
@@ -159,12 +168,6 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
               ))}
             </p>
           ) : null}
-          <div className="cs-pick" role="group" aria-label="Reviewers on the paper">
-            <span>Reviewers</span>
-            {Array.from({ length: MAX_REVIEWERS }, (_, i) => (
-              <button key={i} type="button" className={`cs-chip${nRev > i ? " on" : ""}`} aria-pressed={nRev > i} onClick={() => toggleReviewer(i)}>{`R${i + 1}`}</button>
-            ))}
-          </div>
           {showShares ? (
             <>
               <div className="cs-split">

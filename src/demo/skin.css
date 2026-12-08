@@ -24,6 +24,7 @@
   --shadow: rgba(13, 27, 84, 0.08);
   --selection: #c4e0ff;
   --soft: #e7f3ff;
+  --desk: #d9e0ef;
   --radius: 12px;
   --card-shadow: 0 4px 24px rgba(13, 27, 84, 0.06);
   /* fields A, B, C and further series (the site's chart palette) */
@@ -61,6 +62,7 @@
   --shadow: rgba(0, 0, 0, 0.45);
   --selection: #274a86;
   --soft: #1b2a52;
+  --desk: #080d1c;
   --card-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
   --c1: #5aa8ff; --c2: #ff8fb8; --c3: #4cc5bf; --c4: #8c8cf0; --c5: #f7b84b;
   --role-author: #f59a5f;
@@ -611,6 +613,8 @@
 .shell .cs-sr2 { background: #a99bf5; fill: #a99bf5; }
 .shell .cs-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45em 0.5em; margin: 0 0 0.5em; font-size: 0.8em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .shell .cs-pick > span { margin-right: 0.3em; }
+.shell .cs-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em 2.2em; padding: 0 0.2em; margin-bottom: -0.2em; }
+.shell .cs-setup .cs-pick { margin: 0; }
 .shell .cs-chip { font: inherit; font-size: 1em; letter-spacing: 0.02em; text-transform: none; padding: 0.15em 0.8em; border: 1.5px solid var(--rule); border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; }
 .shell .cs-chip:hover { border-color: var(--brand); }
 .shell .cs-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -623,6 +627,17 @@
 .shell .cs-range::-moz-range-thumb { width: 1em; height: 1em; border-radius: 50%; background: #fff; border: 3px solid var(--brand); }
 .shell .cs-today .cs-item > .cs-range { min-width: 0; }
 .shell .cs-offer { align-items: flex-end; gap: 0.8em 2em; }
-.shell .cs .byline-lib sup { font-size: 0.68em; font-weight: 700; color: var(--brand); margin-left: 2px; vertical-align: super; line-height: 0; }
+.shell .cs .byline-lib sup { font-family: "Figtree Variable", Figtree, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 0.76em; font-weight: 700; color: var(--brand); margin-left: 2px; vertical-align: super; line-height: 0; }
 .shell .cs-slider { display: flex; flex-direction: column; gap: 0.1em; flex: 1 1 14em; min-width: 12em; font-size: 1.07em; }
 .shell .cs-accepted.no { background: #fdeaea; color: #b42318; }
+
+/* Concept: the two papers sit on a desk of their own, apart from the controls and cards around them */
+.shell .cs .pages { padding: 0.6em 0.8em; border-radius: 16px; background: var(--desk); box-shadow: inset 0 2px 10px rgba(13, 27, 84, 0.12); }
+.shell .cs .pages > .page { border-radius: 3px; border-color: rgba(13, 27, 84, 0.1); box-shadow: 0 1px 2px rgba(13, 27, 84, 0.18), 0 10px 22px rgba(13, 27, 84, 0.18); }
+.shell .cs .page .paper-title, .shell .cs .page .byline { font-family: Georgia, "Times New Roman", serif; }
+.shell .cs .page .paper-title { font-weight: 700; }
+/* A smaller pie and snugger gaps so the Review step (papers + peer review card) fits a 1280x720 screen */
+.shell .cs { gap: 0.6em; }
+.shell .cs .cs-split { grid-template-columns: minmax(0, 1fr) minmax(0, 9.5em); }
+.shell .cs .page { padding: 0.7em 1.1em; }
+.shell .cs .cs-card { padding: 0.7em 1.2em; }
