@@ -175,7 +175,6 @@ export default function GraphsStage({ data, step, noAnim, subRef, locateRef, var
       <p className="graph-cap"><span className="tag">{tag}</span><span className="graph-cap-text">{text}</span>
         {collusion ? <CompareControls view={view} setView={setView} variant={variant} onVariant={onVariant} /> : null}
       </p>
-      {collusion ? <CompareReadout ring={ringStat} lab={labStat} hint={hint} /> : null}
       <div className="graph-body">
         {step <= 2 ? (
           <TodayGraph key="today" stage={step} matrix={step === 2 || (step === 1 && sub >= 1)} full={step === 2 && sub >= 1}
@@ -203,6 +202,8 @@ export default function GraphsStage({ data, step, noAnim, subRef, locateRef, var
           </div>
         ) : null}
       </div>
+      {/* Below the panels, so it never pushes them: they must not move between presses. */}
+      {collusion ? <CompareReadout ring={ringStat} lab={labStat} hint={hint} /> : null}
     </div>
   );
 }
