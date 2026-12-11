@@ -127,9 +127,10 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
       <div className={`cs-stage${ghost ? " is-dropping" : ""}`} ref={sheetRef}>
         {/* ───────── how it works today ───────── */}
         <section className="cs-col cs-today" aria-label="Today">
-          <header className="cs-colname"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
+          <header className="cs-colname"><span className="tag tag-today">Today</span></header>
           <article className="cs-doc" aria-label="The paper today">
             <div className="cs-sheet">
+              <span className="cs-running">Journal X · Vol. 1</span>
               <h4 className="paper-title">A Study of Something Useful</h4>
               <p className="byline">{joinNames(names)}</p>
               <span className="cs-text" aria-hidden="true" />
@@ -167,15 +168,16 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
           <header className="cs-colname"><span className="tag tag-lib">Liberata</span><span className="journal">the same paper</span></header>
           <article className="cs-doc" aria-label="The paper in Liberata" ref={docRef} data-sheet>
             <div className="cs-sheet">
+              <span className="cs-running">Liberata</span>
               <h4 className="paper-title">A Study of Something Useful</h4>
-              {/* The Liberata byline: only the authors, each with their share as a superscript (as in the paper's own author line).
+              {/* The Liberata byline: only the authors, each with their share (a decimal) as a superscript (as in the paper's own author line).
                   Reviewers hold shares too, but they are not on the byline. */}
               {showShares ? (
-                <p className="byline byline-lib cs-appear" aria-label={`Byline with shares: ${holders.slice(0, authors.length).map((h) => `${h.name} ${pct(h.share)}`).join(", ")}`}>
+                <p className="byline byline-lib cs-appear" aria-label={`Byline with shares: ${holders.slice(0, authors.length).map((h) => `${h.name} ${credit(h.share)}`).join(", ")}`}>
                   {authors.map((a, i) => (
                     <span key={a.id}>
                       {i > 0 ? (i === authors.length - 1 ? " and " : ", ") : ""}
-                      <span className="by-name">{a.name}<sup key={holders[i].share}>{pct(holders[i].share)}</sup></span>
+                      <span className="by-name">{a.name}<sup key={holders[i].share}>{credit(holders[i].share)}</sup></span>
                     </span>
                   ))}
                 </p>

@@ -667,3 +667,9 @@
 .shell .cs-today .cs-table { grid-template-columns: 2.4em 4.3em minmax(2.5em, 1fr) 3.8em 5.3em; column-gap: 0.35em; }
 .shell .cs-today .cs-colhead > span:nth-child(3) { grid-column: 3 / 5; white-space: nowrap; }
 .shell .cs-today .cs-colhead > span:nth-child(4) { display: none; }
+/* The journal line sits on the page itself, level with the fold; a smaller byline and a taller sheet */
+.shell .cs .cs-sheet { min-height: 17.2em; padding-top: 0.6em; }
+.shell .cs-running { display: block; height: calc(var(--fold) / 0.7); margin-right: var(--fold); font-family: Georgia, "Times New Roman", serif; font-size: 0.7em; font-style: italic; color: var(--muted); white-space: nowrap; }
+.shell .cs .cs-sheet .byline { font-size: 0.8em; line-height: 1.7; }
+.shell .cs .cs-sheet .byline-lib sup { font-size: 0.82em; margin-left: 1px; }
+@media (min-height: 900px) { .shell .cs .cs-sheet { min-height: 19.5em; } }
