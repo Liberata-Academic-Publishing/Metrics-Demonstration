@@ -59,6 +59,7 @@ function SharePie({ slices, size = 200 }) {
 
 export default function Concept({ step, builder, setBuilder, onCite, onBuild }) {
   const sheetRef = useRef(null);
+  const docRef = useRef(null);
   const authors = builder.contributors;
   const nRev = builder.reviewers;
   const offered = builder.offered;
@@ -121,85 +122,101 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
           ))}
         </div>
       </div>
-      <div className={`pages${ghost ? " is-dropping" : ""}`} ref={sheetRef} data-sheet>
-        {/* ───────── page 1: how it works today ───────── */}
-        <article className="page page-today cs-today" aria-label="Today">
-          <header className="page-head"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
-          <h4 className="paper-title">A Study of Something Useful</h4>
-          <p className="byline">{joinNames(names)}</p>
-          <div className="cs-table">
-          <div className="cs-item cs-colhead" aria-hidden="true">
-            <span>Order</span><span /><span>Days of work</span><span /><span>{cited ? "Reward" : ""}</span>
-          </div>
-          <ol className="cs-list">
-            {authors.map((a, i) => (
-              <li key={a.id} className="cs-item">
-                <span className="cs-pos">{ORDINAL[i]}</span>
-                <span className="cs-name">{a.name}</span>
-                <input className="cs-range" type="range" min="1" max={MAX_DAYS} step="1" value={a.days} aria-label={`${a.name}: days of work`}
-                  style={{ "--p": `${(a.days / MAX_DAYS) * 100}%` }} onChange={(e) => setDays(a.id, Number(e.target.value))} />
-                <span className="cs-num">{a.days} days</span>
-                <span key={`n${count}`} className={`cs-cite${cited ? "" : " is-off"}`}>{count === 1 ? "1 citation" : `${count} citations`}</span>
-              </li>
-            ))}
-          </ol>
-          </div>
-          <p className="cs-note">
-            {cited
-              ? <>Cited by {citers}. <b>Every author gets the same reward: {count === 1 ? "one citation" : `${count} citations`}.</b></>
-              : <>The byline keeps the order of the names. It does not record how much each author did.</>}
-          </p>
-          {nRev ? <p className="cs-note cs-footnote cs-appear">{joinNames(revNames)}: <b>unpaid, and no reward.</b></p> : null}
-        </article>
-
-        {/* ───────── page 2: the same paper in Liberata ───────── */}
-        <article className="page page-lib cs-lib" aria-label="Liberata">
-          <header className="page-head"><span className="tag tag-lib">Liberata</span><span className="journal">the same paper</span></header>
-          <h4 className="paper-title">A Study of Something Useful</h4>
-          {/* The Liberata byline: only the authors, each with their share as a superscript (as in the paper's own author line).
-              Reviewers hold shares too, but they are not on the byline. */}
-          {showShares ? (
-            <p className="byline byline-lib cs-appear" aria-label={`Byline with shares: ${holders.slice(0, authors.length).map((h) => `${h.name} ${pct(h.share)}`).join(", ")}`}>
-              {authors.map((a, i) => (
-                <span key={a.id}>
-                  {i > 0 ? (i === authors.length - 1 ? " and " : ", ") : ""}
-                  <span className="by-name">{a.name}<sup key={holders[i].share}>{pct(holders[i].share)}</sup></span>
-                </span>
-              ))}
-            </p>
-          ) : null}
-          {showShares ? (
-            <>
-              <div className="cs-split">
-                <div className="cs-table">
-                  <div className="cs-item cs-colhead" aria-hidden="true">
-                    <span /><span /><span>Share</span><span>{showCredit ? "Credit" : ""}</span>
-                  </div>
-                  <ul className="cs-list">
-                    {holders.map((h) => (
-                      <li key={h.id} className="cs-item cs-appear">
-                        <span className={`cs-dot ${h.tone}`} />
-                        <span className="cs-name">{h.name}</span>
-                        <span className="cs-share" key={`s${h.share}`}>{pct(h.share)}</span>
-                        <span className="cs-credit" key={`c${showCredit}${h.share}${received}`}>{showCredit ? credit(h.share * received) : ""}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <SharePie slices={holders} />
+      {/* Each system shows two things: the paper as it actually looks (a document with only its title and byline), and,
+          outside it, what stands behind that byline. */}
+      <div className={`cs-stage${ghost ? " is-dropping" : ""}`} ref={sheetRef}>
+        {/* ───────── how it works today ───────── */}
+        <section className="cs-col cs-today" aria-label="Today">
+          <header className="cs-colname"><span className="tag tag-today">Today</span><span className="journal">Journal X · Vol. 1</span></header>
+          <article className="cs-doc" aria-label="The paper today">
+            <div className="cs-sheet">
+              <h4 className="paper-title">A Study of Something Useful</h4>
+              <p className="byline">{joinNames(names)}</p>
+              <span className="cs-text" aria-hidden="true" />
+            </div>
+          </article>
+          <div className="cs-facts">
+            <div className="cs-table">
+              <div className="cs-item cs-colhead" aria-hidden="true">
+                <span>Order</span><span /><span>Days of work</span><span /><span>{cited ? "Reward" : ""}</span>
               </div>
-              <p className="cs-note">
-                {showCredit
-                  ? count === 1
-                    ? <>Cited by {citers}: <b>{received === 1 ? "1" : credit(received)} academic credit</b>, split by the shares.</>
-                    : <>Cited by {citers}: <b>{credit(received)} academic credit</b> ({citing.map((p) => credit(citingWeight(p.refs))).join(" + ")}), split by the shares.</>
-                  : <>Shares add up to 100%, like ownership of a company.</>}
-              </p>
-            </>
-          ) : (
-            <div className="cs-locked">Same paper, a different record.</div>
-          )}
-        </article>
+              <ol className="cs-list">
+                {authors.map((a, i) => (
+                  <li key={a.id} className="cs-item">
+                    <span className="cs-pos">{ORDINAL[i]}</span>
+                    <span className="cs-name">{a.name}</span>
+                    <input className="cs-range" type="range" min="1" max={MAX_DAYS} step="1" value={a.days} aria-label={`${a.name}: days of work`}
+                      style={{ "--p": `${(a.days / MAX_DAYS) * 100}%` }} onChange={(e) => setDays(a.id, Number(e.target.value))} />
+                    <span className="cs-num">{a.days} days</span>
+                    <span key={`n${count}`} className={`cs-cite${cited ? "" : " is-off"}`}>{count === 1 ? "1 citation" : `${count} citations`}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <p className="cs-note">
+              {cited
+                ? <>Cited by {citers}. <b>Every author gets the same reward: {count === 1 ? "one citation" : `${count} citations`}.</b></>
+                : <>The byline keeps the order of the names. It does not record how much each author did.</>}
+            </p>
+            {nRev ? <p className="cs-note cs-footnote cs-appear">{joinNames(revNames)}: <b>unpaid, and no reward.</b></p> : null}
+          </div>
+        </section>
+
+        {/* ───────── the same paper in Liberata ───────── */}
+        <section className="cs-col cs-lib" aria-label="Liberata">
+          <header className="cs-colname"><span className="tag tag-lib">Liberata</span><span className="journal">the same paper</span></header>
+          <article className="cs-doc" aria-label="The paper in Liberata" ref={docRef} data-sheet>
+            <div className="cs-sheet">
+              <h4 className="paper-title">A Study of Something Useful</h4>
+              {/* The Liberata byline: only the authors, each with their share as a superscript (as in the paper's own author line).
+                  Reviewers hold shares too, but they are not on the byline. */}
+              {showShares ? (
+                <p className="byline byline-lib cs-appear" aria-label={`Byline with shares: ${holders.slice(0, authors.length).map((h) => `${h.name} ${pct(h.share)}`).join(", ")}`}>
+                  {authors.map((a, i) => (
+                    <span key={a.id}>
+                      {i > 0 ? (i === authors.length - 1 ? " and " : ", ") : ""}
+                      <span className="by-name">{a.name}<sup key={holders[i].share}>{pct(holders[i].share)}</sup></span>
+                    </span>
+                  ))}
+                </p>
+              ) : null}
+              <span className="cs-text" aria-hidden="true" />
+            </div>
+          </article>
+          <div className="cs-facts">
+            {showShares ? (
+              <>
+                <div className="cs-split">
+                  <div className="cs-table">
+                    <div className="cs-item cs-colhead" aria-hidden="true">
+                      <span /><span /><span>Share</span><span>{showCredit ? "Credit" : ""}</span>
+                    </div>
+                    <ul className="cs-list">
+                      {holders.map((h) => (
+                        <li key={h.id} className="cs-item cs-appear">
+                          <span className={`cs-dot ${h.tone}`} />
+                          <span className="cs-name">{h.name}</span>
+                          <span className="cs-share" key={`s${h.share}`}>{pct(h.share)}</span>
+                          <span className="cs-credit" key={`c${showCredit}${h.share}${received}`}>{showCredit ? credit(h.share * received) : ""}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <SharePie slices={holders} />
+                </div>
+                <p className="cs-note">
+                  {showCredit
+                    ? count === 1
+                      ? <>Cited by {citers}: <b>{received === 1 ? "1" : credit(received)} academic credit</b>, split by the shares.</>
+                      : <>Cited by {citers}: <b>{credit(received)} academic credit</b> ({citing.map((p) => credit(citingWeight(p.refs))).join(" + ")}), split by the shares.</>
+                    : <>Shares add up to 100%, like ownership of a company.</>}
+                </p>
+              </>
+            ) : (
+              <div className="cs-locked">Same paper, a different record.</div>
+            )}
+          </div>
+        </section>
       </div>
 
       {tray.length ? (
@@ -273,7 +290,7 @@ export default function Concept({ step, builder, setBuilder, onCite, onBuild }) 
       ) : null}
 
       <div className="sheet-actions">
-        <button type="button" className="build" onClick={() => onBuild(sheetRef.current?.getBoundingClientRect())}>
+        <button type="button" className="build" onClick={() => onBuild(docRef.current?.getBoundingClientRect())}>
           Build the market ›
         </button>
       </div>

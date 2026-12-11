@@ -318,14 +318,9 @@
 /* ───────────── Concept: one idea per step, driven by the clicker ─────────────
    Sized in em off one base that grows with the screen, so the page reads on a projector or a laptop alike. 1em here is what 15px was at the original size. */
 .cs { display: flex; flex-direction: column; gap: 0.8em; min-height: 100%; font-size: clamp(15px, min(2.5 * var(--vh), 1.55 * var(--vw)), 32px); }
-.cs .pages { gap: 0.9em; }
 /* From Weighting on, a card sits under the pages: stretch the pages so the page reaches the bottom of the stage. */
-.cs.cs-fill .pages { flex: 1; }
-.cs .page { display: flex; flex-direction: column; min-height: 0; padding: 0.85em 1.1em; }
-.cs .page-head { margin-bottom: 0.5em; }
 .cs .tag { font-size: 0.73em; padding: 0.15em 0.65em; }
 .cs .journal { font-size: 0.75em; }
-.cs.concept .page .paper-title { margin: 0 0 0.3em; font-size: 1.25em; }
 .cs .byline { margin: 0 0 0.4em; font-size: 1.07em; }
 /* Headings and rows share one grid (the rows are subgrids of .cs-table), so a heading always sits over its column
    whatever size the heading text is. */
@@ -383,7 +378,6 @@
 .cs-tray .card-text b { font-size: 0.95em; }
 .cs-tray .card-text small { font-size: 0.72em; }
 .cs-hint { font-size: 0.93em; color: var(--muted); }
-.cs .pages.is-dropping .page { outline: 2px dashed var(--brand); outline-offset: 3px; }
 /* The button always sits at the bottom of the screen, small, out of the way of the content. */
 .cs .sheet-actions { margin-top: auto; }
 .cs .sheet-actions .build { font-size: 0.75em; padding: 0.45em 1.15em; }
