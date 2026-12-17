@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CORPUS_DEFAULTS, computeMetrics, generateCorpus, shareParams } from "./engine";
+import { CORPUS_DEFAULTS, DEMO_FIELDS, computeMetrics, generateCorpus, shareParams } from "./engine";
 import Sidebar from "./components/Sidebar";
 import Figures from "./components/Figures";
 import CitationNetwork from "./components/CitationNetwork";
@@ -58,8 +58,16 @@ export function evaluate(settings) {
     seed: Number(settings.seed) || 105,
     sharesDist: shares.sharesDist,
     paretoAlpha: shares.paretoAlpha,
+    hero: settings.hero,
+    fields: settings.scenario === "demo" ? DEMO_FIELDS : undefined,
+    correction: settings.correction,
+    ring: settings.scenario === "demo",
+    lab: settings.scenario === "demo" && Boolean(settings.lab),
+    quiet: settings.scenario === "demo" && Boolean(settings.quiet),
   });
-  return computeMetrics(corpus, viewFrom(settings, corpus));
+  const out = computeMetrics(corpus, viewFrom(settings, corpus));
+  out.raw = corpus; // the generated corpus, for views that run their own metrics (the demo's Portfolio)
+  return out;
 }
 
 function Stats({ corpus }) {

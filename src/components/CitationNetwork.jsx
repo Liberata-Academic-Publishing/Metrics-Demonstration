@@ -10,7 +10,7 @@ function buildModel(network, compact) {
   const nodes = network.nodes.map((node, i) => {
     const angle = (i / count) * Math.PI * 2;
     const ring = 90 + (i % 5) * 28;
-    const cited = Math.sqrt(node.citations || 0);
+    const cited = Math.sqrt(node.size ?? node.citations ?? 0);
     return {
       ...node,
       x: Math.cos(angle) * ring,
@@ -30,7 +30,7 @@ function buildModel(network, compact) {
       weight: link.weight || 1,
     }))
     .filter((link) => link.source && link.target && link.source !== link.target);
-  return { nodes, links };
+  return { nodes, links, emphasis: Boolean(network.emphasis) };
 }
 
 function tick(model, forceScale = 1, speedLimit = Infinity) {
@@ -189,7 +189,7 @@ function profileOf(node) {
   };
 }
 
-function draw(ctx, model, view, hoverId, selectedId, topics, width, height, compact, colors, sameFieldCite) {
+function draw(ctx, model, view, hoverId, selectedId, topics, width, height, compact, colors, sameFieldCite, pinId) {
   applyFrame(view, model, width, height);
   clampPan(view, model, width, height);
   const dpr = window.devicePixelRatio || 1;
@@ -217,9 +217,11 @@ function draw(ctx, model, view, hoverId, selectedId, topics, width, height, comp
     ctx.beginPath();
     ctx.moveTo(link.source.x, link.source.y);
     ctx.lineTo(link.target.x, link.target.y);
-    ctx.strokeStyle = hot ? colors.ink : colors.track;
-    ctx.globalAlpha = hot ? 0.9 : faded ? (citers ? 0.07 : 0.18) : 0.55;
-    ctx.lineWidth = compact
+    // emphasis (the demo's weighted view): weight is 0..1 of the heaviest citation, so a long reference list is a faint hairline.
+    const wn = model.emphasis ? Math.min(1, Math.max(0, link.weight)) : null;
+    ctx.strokeStyle = hot || (wn !== null && wn > 0.55) ? colors.ink : colors.track;
+    ctx.globalAlpha = hot ? 0.9 : faded ? (citers ? 0.07 : 0.18) : wn !== null ? 0.08 + 0.85 * wn : 0.55;
+    ctx.lineWidth = wn !== null ? (hot ? 1 : 0) + 0.3 + 3.6 * wn : compact
       ? (hot ? 0.7 : 0.2) + Math.min(0.9, Math.sqrt(link.weight || 1) * 0.16)
       : (hot ? 1.35 : 0.45) + Math.min(3.2, Math.sqrt(link.weight || 1) * 0.7);
     ctx.stroke();
@@ -256,6 +258,16 @@ function draw(ctx, model, view, hoverId, selectedId, topics, width, height, comp
     }
   });
   ctx.globalAlpha = 1;
+  if (pinId != null) {
+    const pinned = model.nodes.find((node) => node.id === pinId);
+    if (pinned) {
+      ring(ctx, pinned, ringPad + 3, compact ? 1.2 : 2.6, "#c9a400");
+      ctx.fillStyle = colors.ink;
+      ctx.font = "700 12px Figtree, Helvetica, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(pinned.label, pinned.x + pinned.r + ringPad + 6, pinned.y - pinned.r - 2);
+    }
+  }
   ctx.restore();
 }
 
@@ -287,7 +299,10 @@ export default function CitationNetwork({
   showRetracted = true,
   compact = false,
   sameFieldCite = false,
+  locateRef = null,
+  pinId = null,
 }) {
+  const pinRef = useRef(pinId);
   const canvasRef = useRef(null);
   const closeRef = useRef(null);
   const viewRef = useRef({ panX: 0, panY: 0, zoom: 1 });
@@ -323,6 +338,11 @@ export default function CitationNetwork({
     selectedRef.current = panel?.id ?? null;
     paintRef.current();
   }, [panel]);
+
+  useEffect(() => {
+    pinRef.current = pinId;
+    paintRef.current();
+  }, [pinId]);
 
   useEffect(() => {
     if (!panel) return undefined;
@@ -370,9 +390,25 @@ export default function CitationNetwork({
         compact,
         themeColors(),
         sameFieldCite,
+        pinRef.current,
       );
     };
     paintRef.current = paint;
+    if (locateRef) {
+      // Screen position of a node (used by the demo's flying paper).
+      locateRef.current = (id) => {
+        const node = model.nodes.find((n) => n.id === id);
+        if (!node) return null;
+        const box = canvas.getBoundingClientRect();
+        const v = viewRef.current;
+        const scale = (v.fit || 1) * v.zoom;
+        return {
+          x: box.left + box.width / 2 + v.panX + (node.x - (v.originX || 0)) * scale,
+          y: box.top + box.height / 2 + v.panY + (node.y - (v.originY || 0)) * scale,
+          r: node.r * scale,
+        };
+      };
+    }
 
     const settle = (steps) => {
       let left = steps;
