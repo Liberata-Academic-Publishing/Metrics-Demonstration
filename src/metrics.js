@@ -74,11 +74,12 @@ export const TABS = [
 
 export function parseRoute(hash = "") {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts[0] === "demo") {
+  if (parts[0] === "old" || parts[0] === "explorer") return { page: "explorer", group: "", metric: "" };
+  if (parts[0] !== "metrics") {
+    // The plain link opens the demo; the Explorer sits at #/old.
     const step = Number(parts[2]);
-    return { page: "demo", section: parts[1] || "concept", step: Number.isInteger(step) && step > 0 ? step : 0 };
+    return { page: "demo", section: parts[0] === "demo" && parts[1] ? parts[1] : "concept", step: parts[0] === "demo" && Number.isInteger(step) && step > 0 ? step : 0 };
   }
-  if (parts[0] !== "metrics") return { page: "explorer", group: "", metric: "" };
   const alias = { citation: "traditional" };
   const id = alias[parts[1]] || parts[1];
   const known = TABS.some(([tab]) => tab === id);

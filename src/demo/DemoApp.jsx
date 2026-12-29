@@ -300,6 +300,7 @@ export default function DemoApp({ section: sectionId, step: stepRaw }) {
         </nav>
         <div className="topbar-side">
           <span className="topbar-tag">Algos final demo · synthetic scenario</span>
+          <a className="topbar-link" href="#/old" title="Open the original Metrics Explorer">Explorer</a>
           <button type="button" className="topbar-reset" onClick={reset} title="Reset the demo to a clean start (Shift+R)">↺ Reset</button>
         </div>
       </header>

@@ -71,7 +71,8 @@ export default function Masthead({ current, group }) {
         <span className="org">Liberata</span>
       </div>
       <nav className="nav" aria-label="Pages">
-        <a href="#/" aria-current={current === "explorer" ? "page" : undefined}>Explorer</a>
+        <a href="#/demo/concept">Demo</a>
+        <a href="#/old" aria-current={current === "explorer" ? "page" : undefined}>Explorer</a>
         <div className="nav-item" ref={menuRef}>
           <button
             type="button"
